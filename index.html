@@ -942,6 +942,10 @@
       <button id="addBgLayerBtn" class="text-btn" style="flex:1;">+ На задний план</button>
       <button id="addColorLayerBtn" class="text-btn" title="Добавить цветовой слой">+ Цвет</button>
     </div>
+    <form id="linkForm" style="display:flex;gap:6px;" novalidate>
+      <input id="linkInput" type="url" inputmode="url" autocomplete="off" placeholder="Ссылка на картинку, GIF или видео" aria-label="Ссылка на картинку" style="flex:1;min-width:0;background:transparent;color:inherit;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font:inherit;font-size:16px;">
+      <button id="linkBtn" class="text-btn" type="submit">+ По ссылке</button>
+    </form>
     <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
       <span class="meta-text" style="margin-right:2px;">Эффект:</span>
       <button id="addFxStarsBtn" class="text-btn" style="padding:4px 8px;min-height:28px;font-size:11px;" title="Мерцающие звёзды поверх фона">✨ Звёзды</button>
@@ -2368,6 +2372,46 @@
     toast('Переведено в PNG (прозрачность активна)');
   }
 
+  // Load a picture, GIF or video by link. A link to a page gives the main picture of the page.
+  async function loadLinkAsLayer(link) {
+    let url;
+    try {
+      if (/\s/.test(link)) throw 0;
+      url = new URL(/^[a-z]+:/i.test(link) ? link : `https://${link}`);
+      if (url.protocol === 'http:') url.protocol = 'https:';
+      if (!/^(https|data):$/.test(url.protocol)) throw 0;
+    } catch { toast('Это не похоже на ссылку'); return false; }
+    toast('Загружаю…');
+    try {
+      let blob = null;
+      for (let step = 0; step < 2 && !blob; step++) {
+        const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+        if (!res.ok) { toast(`Сайт не отдал файл (ошибка ${res.status})`); return false; }
+        const body = await res.blob();
+        if (!/html/.test(body.type)) { blob = body; break; }
+        const page = new DOMParser().parseFromString(await body.text(), 'text/html');
+        const meta = page.querySelector('meta[property^="og:image"],meta[name="twitter:image"]');
+        if (step || !meta || !meta.content) { toast('На странице не нашлась картинка'); return false; }
+        url = new URL(meta.content, res.url);
+      }
+      const name = url.protocol === 'data:' ? 'картинка' : decodeURIComponent(url.pathname.split('/').pop() || 'картинка');
+      // Some servers send pictures without a proper type
+      const ext = (name.match(/\.(jpe?g|png|webp|gif|avif|bmp)$/i) || [])[1];
+      const type = /^(image|video)\//.test(blob.type) || !ext ? blob.type : `image/${ext.toLowerCase().replace('jpg', 'jpeg')}`;
+      const file = new File([blob], name, { type });
+      const fmt = await detectMediaFormat(file);
+      if (!file.type.startsWith('image/') && !fmt.isGif && !fmt.isVideo && !fmt.isPng) {
+        toast('По ссылке не картинка и не видео');
+        return false;
+      }
+      await loadFileAsLayer(file, 'top');
+      return true;
+    } catch {
+      toast('Этот сайт не даёт брать картинку. Скачай её и открой файлом');
+      return false;
+    }
+  }
+
   // Load image / GIF / Video file
   async function loadFileAsLayer(file, position = 'top') {
     if (!file) return;
@@ -3585,6 +3629,20 @@
   // Wire buttons
   document.getElementById('openLayerBtn').addEventListener('click', () => document.getElementById('layerFileInput').click());
   document.getElementById('addImgLayerBtn').addEventListener('click', () => document.getElementById('layerFileInput').click());
+  document.getElementById('linkForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('linkInput');
+    const btn = document.getElementById('linkBtn');
+    if (!input.value.trim() || btn.disabled) return;
+    btn.disabled = true;
+    const ok = await loadLinkAsLayer(input.value.trim());
+    btn.disabled = false;
+    if (ok) {
+      input.value = '';
+      input.blur();
+      layersModal.classList.remove('show');
+    }
+  });
   document.getElementById('addBgLayerBtn').addEventListener('click', () => document.getElementById('bgLayerFileInput').click());
   document.getElementById('layerFileInput').addEventListener('change', (e) => {
     if (e.target.files[0]) loadFileAsLayer(e.target.files[0], 'top');
@@ -4242,7 +4300,7 @@
      [
       "#layersBtn",
       "Слои",
-      "Порядок, видимость, размер, поворот и прозрачность слоёв. Здесь же эффекты: звёзды, искры, снег, дождь."
+      "Порядок, видимость, размер, поворот и прозрачность слоёв. «+ По ссылке» загружает картинку из интернета. Здесь же эффекты: звёзды, искры, снег, дождь."
      ],
      [
       "#undoBtn",
