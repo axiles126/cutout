@@ -684,6 +684,12 @@
     transform: translateX(-50%) translateY(0);
   }
 
+  .help-list h3 { margin: 18px 0 10px; font-size: 14px; color: var(--info); }
+  .help-list h3:first-child { margin-top: 0; }
+  .help-row { display: flex; gap: 12px; margin-bottom: 12px; font-size: 14px; line-height: 1.4; }
+  .help-row svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .help-row p { margin: 2px 0 0; color: var(--muted); }
+
   .num-input {
     flex: 1;
     min-width: 0;
@@ -819,6 +825,7 @@
       <button id="resetLayerBtn" class="icon-btn" title="Сбросить вырезы и хромакей активного слоя">
         <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
       </button>
+      <button id="helpBtn" class="icon-btn" title="Что делает каждая кнопка" style="color:var(--info);font-size:17px;font-weight:700;">?</button>
     </nav>
 
     <!-- Canvas Stage -->
@@ -1062,6 +1069,18 @@
 </div>
 
 <!-- Export Modal (PNG / GIF / Video) -->
+<div id="helpModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="helpTitle" class="modal-title">Что делает каждая кнопка</h2>
+      <button id="closeHelpBtn" class="icon-btn" title="Закрыть">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div id="helpList" class="help-list"></div>
+  </div>
+</div>
+
 <div id="exportModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
   <div class="modal">
     <div class="modal-head">
@@ -4091,6 +4110,220 @@
   document.getElementById('closeLayersBtn').addEventListener('click', () => layersModal.classList.remove('show'));
   layersModal.addEventListener('click', (e) => { if (e.target === layersModal) layersModal.classList.remove('show'); });
 
+  const HELP = [
+   [
+    "С чего начать",
+    [
+     [
+      "#openLayerBtn",
+      "Открыть",
+      "Добавляет фото, GIF или видео новым слоем."
+     ],
+     [
+      "[data-tool=\"wand\"]",
+      "Убрать фон",
+      "Возьми палочку и тапни по фону. Потом сохрани через «Экспорт»."
+     ]
+    ]
+   ],
+   [
+    "Инструменты слева",
+    [
+     [
+      "[data-tool=\"move\"]",
+      "Сдвиг и размер",
+      "Один палец двигает слой, два меняют размер и поворот."
+     ],
+     [
+      "[data-tool=\"lasso\"]",
+      "Лассо",
+      "Обведи объект примерно, с запасом. Лассо само найдёт его и подсветит голубым."
+     ],
+     [
+      "[data-tool=\"polygon\"]",
+      "Полигон",
+      "Выделение по точкам. Тапай по углам, замкни тапом по первой точке."
+     ],
+     [
+      "[data-tool=\"rect\"]",
+      "Прямоугольник",
+      "Выделяет прямоугольную область."
+     ],
+     [
+      "[data-tool=\"ellipse\"]",
+      "Овал",
+      "Выделяет овальную область."
+     ],
+     [
+      "[data-tool=\"wand\"]",
+      "Палочка",
+      "Тап по цвету убирает его и похожие соседние. В GIF ищет фон в каждом кадре, в видео включает хромакей."
+     ],
+     [
+      "[data-tool=\"eraser\"]",
+      "Ластик",
+      "Стирает пальцем. В GIF и видео стирает сразу во всех кадрах."
+     ],
+     [
+      "[data-tool=\"restore\"]",
+      "Восстановить",
+      "Возвращает пальцем то, что было стёрто или вырезано."
+     ],
+     [
+      "#resetLayerBtn",
+      "Сброс слоя",
+      "Отменяет все вырезы и хромакей активного слоя."
+     ]
+    ]
+   ],
+   [
+    "Когда область выделена",
+    [
+     [
+      "",
+      "🪄 Только объект",
+      "Лассо берёт сам объект без фона. Повторный тап включает «Вся область» — тогда берётся всё внутри линии."
+     ],
+     [
+      "",
+      "Допуск",
+      "Больше — убирает больше оттенков фона. Если съело часть объекта, уменьши."
+     ],
+     [
+      "",
+      "Удалить внутри",
+      "Стирает выделенное."
+     ],
+     [
+      "",
+      "Оставить внутри",
+      "Стирает всё, кроме выделенного."
+     ],
+     [
+      "",
+      "Копия",
+      "Копирует выделенное в новый слой."
+     ],
+     [
+      "",
+      "Зеркало",
+      "Делает отражённую копию в новом слое."
+     ],
+     [
+      "",
+      "Вырезать",
+      "Переносит выделенное в новый слой, на старом месте остаётся пусто."
+     ]
+    ]
+   ],
+   [
+    "Кнопки в режиме сдвига",
+    [
+     [
+      "",
+      "⇋  ⇅",
+      "Отражают слой по горизонтали и по вертикали."
+     ],
+     [
+      "",
+      "Склеить",
+      "Соединяет слой с тем, что ниже. Только для картинок: GIF и видео соединятся при экспорте."
+     ],
+     [
+      "",
+      "Центр, Вписать",
+      "Ставят слой по центру или подгоняют под размер сцены."
+     ]
+    ]
+   ],
+   [
+    "Верхняя панель",
+    [
+     [
+      "#layersBtn",
+      "Слои",
+      "Порядок, видимость, размер, поворот и прозрачность слоёв. Здесь же эффекты: звёзды, искры, снег, дождь."
+     ],
+     [
+      "#undoBtn",
+      "Отменить и повторить",
+      "Шаг назад и вперёд для активного слоя, до 16 шагов."
+     ],
+     [
+      "#settingsBtn",
+      "Настройки",
+      "Хромакей, кисть, края и сведения о слое."
+     ],
+     [
+      "#exportBtn",
+      "Экспорт",
+      "Сохраняет картинку, GIF или видео."
+     ]
+    ]
+   ],
+   [
+    "Экспорт",
+    [
+     [
+      "",
+      "PNG и ICO",
+      "PNG — картинка с прозрачностью. ICO — иконка, до 256 px."
+     ],
+     [
+      "",
+      "Размер",
+      "Свой размер файла для картинки и GIF. Если заполнить одну сторону, вторая посчитается сама."
+     ],
+     [
+      "",
+      "Убрать пустые края",
+      "Обрезает прозрачные поля вокруг картинки."
+     ],
+     [
+      "",
+      "Активный слой, Все слои",
+      "Сохраняет только выбранный слой или всё вместе."
+     ]
+    ]
+   ],
+   [
+    "Нижняя панель",
+    [
+     [
+      "",
+      "Подложка",
+      "Цвет под картинкой. Шахматка означает прозрачный фон. В видео прозрачность станет чёрной."
+     ],
+     [
+      "",
+      "−  +  Вписать",
+      "Масштаб просмотра. На размер файла не влияет."
+     ],
+     [
+      "",
+      ".PNG  .GIF  Видео",
+      "Быстрое сохранение всей сцены."
+     ]
+    ]
+   ]
+  ];
+  const helpModal = document.getElementById('helpModal');
+  const helpList = document.getElementById('helpList');
+  HELP.forEach(([title, items]) => {
+    helpList.appendChild(document.createElement('h3')).textContent = title;
+    items.forEach(([selector, name, text]) => {
+      const row = helpList.appendChild(document.createElement('div'));
+      row.className = 'help-row';
+      const icon = selector && document.querySelector(`${selector} svg`);
+      if (icon) row.appendChild(icon.cloneNode(true));
+      const body = row.appendChild(document.createElement('div'));
+      body.appendChild(document.createElement('strong')).textContent = name;
+      body.appendChild(document.createElement('p')).textContent = text;
+    });
+  });
+  document.getElementById('helpBtn').addEventListener('click', () => helpModal.classList.add('show'));
+  document.getElementById('closeHelpBtn').addEventListener('click', () => helpModal.classList.remove('show'));
+  helpModal.addEventListener('click', (e) => { if (e.target === helpModal) helpModal.classList.remove('show'); });
   document.getElementById('settingsBtn').addEventListener('click', () => { updateStatusAndInfo(); settingsModal.classList.add('show'); });
   document.getElementById('closeSettingsBtn').addEventListener('click', () => settingsModal.classList.remove('show'));
   settingsModal.addEventListener('click', (e) => { if (e.target === settingsModal) settingsModal.classList.remove('show'); });
@@ -4139,6 +4372,7 @@
     else if (e.key === 'Escape') {
       if (exportModal.classList.contains('show')) exportModal.classList.remove('show');
       else if (layersModal.classList.contains('show')) layersModal.classList.remove('show');
+      else if (helpModal.classList.contains('show')) helpModal.classList.remove('show');
       else if (settingsModal.classList.contains('show')) settingsModal.classList.remove('show');
       else clearSelection();
     } else if (e.key === 'Enter' && state.selection && state.selection.type === 'polygon' && !state.selection.closed && state.selection.points.length >= 3) {
