@@ -1,0 +1,3954 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>PNG Cutout Studio — PNG, GIF, Видео и Слои</title>
+<style>
+  :root {
+    --bg: #000000;
+    --surface: #0e0e0e;
+    --surface-2: #161616;
+    --border: #262626;
+    --text: #f5f5f5;
+    --muted: #9a9a9a;
+    --active: #ffffff;
+    --active-ink: #000000;
+    --warn: #facc15;
+    --ok: #22c55e;
+    --info: #38bdf8;
+    --danger: #ef4444;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .app {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 10px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    min-height: 46px;
+    flex-shrink: 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .brand-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--muted);
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 240px;
+  }
+
+  .status-pill.is-non-png {
+    color: var(--warn);
+    border-color: var(--warn);
+  }
+
+  .status-pill.is-png {
+    color: var(--ok);
+    border-color: rgba(34, 197, 94, 0.5);
+  }
+
+  .status-pill.is-gif,
+  .status-pill.is-video {
+    color: var(--info);
+    border-color: rgba(56, 189, 248, 0.6);
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  /* Transparent borderless icon buttons */
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 7px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    transition: color 0.15s ease, opacity 0.15s ease, outline-color 0.15s ease;
+    min-width: 34px;
+    min-height: 34px;
+  }
+
+  .icon-btn:hover:not(:disabled) {
+    color: var(--text);
+  }
+
+  .icon-btn:disabled {
+    opacity: 0.28;
+    cursor: not-allowed;
+  }
+
+  .icon-btn.active {
+    color: var(--active);
+    outline: 1.5px solid var(--active);
+    outline-offset: -2px;
+  }
+
+  .icon-btn.danger:hover:not(:disabled) {
+    color: var(--danger);
+  }
+
+  .icon-btn svg {
+    width: 19px;
+    height: 19px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+
+  .btn-label {
+    white-space: nowrap;
+  }
+
+  .text-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    min-height: 30px;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+  }
+
+  .text-btn:hover:not(:disabled) {
+    border-color: var(--text);
+  }
+
+  .text-btn.primary {
+    background: var(--text);
+    color: var(--bg);
+    border-color: var(--text);
+  }
+
+  .text-btn.warn {
+    border-color: var(--warn);
+    color: var(--warn);
+  }
+
+  .text-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  /* Format Alert Strip */
+  .format-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 4px 10px;
+    background: #141206;
+    border-bottom: 1px solid rgba(250, 204, 21, 0.4);
+    font-size: 11px;
+    color: var(--warn);
+    flex-shrink: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .format-banner.show {
+    display: flex;
+  }
+
+  .format-banner.info-media {
+    background: #06131a;
+    border-bottom-color: rgba(56, 189, 248, 0.45);
+    color: var(--info);
+  }
+
+  /* Main layout — stays fixed row in landscape so UI NEVER flips */
+  .workspace {
+    display: flex;
+    flex-direction: row;
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Tool Rail */
+  .tool-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 5px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    overflow-x: hidden;
+    flex-shrink: 0;
+    z-index: 6;
+  }
+
+  .rail-sep {
+    width: 24px;
+    height: 1px;
+    background: var(--border);
+    margin: 3px 0;
+  }
+
+  /* Stage */
+  .stage-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 50%, #121212 0%, #050505 100%);
+    touch-action: none;
+  }
+
+  .canvas-container {
+    position: relative;
+    box-shadow: none;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .stage-backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .stage-layers {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .layer-node {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+
+  .layer-node img,
+  .layer-node canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  #interactionLayer {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  #overlayCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 11;
+  }
+
+  /* Drop overlay */
+  .drop-overlay {
+    display: none;
+    position: absolute;
+    inset: 12px;
+    border: 2px dashed var(--text);
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.86);
+    z-index: 25;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    pointer-events: none;
+  }
+
+  .drop-overlay.show {
+    display: flex;
+  }
+
+  /* Floating Action Bars */
+  .selection-bar,
+  .transform-bar {
+    display: none;
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(14, 14, 14, 0.94);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 5px 8px;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: nowrap;
+    max-width: calc(100% - 20px);
+    overflow-x: auto;
+    z-index: 15;
+    backdrop-filter: blur(8px);
+  }
+
+  .selection-bar.show,
+  .transform-bar.show {
+    display: flex;
+  }
+
+  .transform-bar input[type="range"] {
+    width: 100px;
+  }
+
+  /* Floating compact video controls (top-left inside stage) */
+  .video-bar {
+    display: none;
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(14, 14, 14, 0.92);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px 8px;
+    gap: 4px;
+    align-items: center;
+    max-width: calc(100% - 16px);
+    overflow-x: auto;
+    z-index: 14;
+    backdrop-filter: blur(8px);
+  }
+
+  .video-bar.show {
+    display: flex;
+  }
+
+  /* Footer */
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 10px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    min-height: 44px;
+    flex-shrink: 0;
+    overflow-x: auto;
+  }
+
+  .footer-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .meta-text {
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .swatch-btn {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.5px solid #444;
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
+  .swatch-btn.active {
+    border-color: var(--text);
+    box-shadow: 0 0 0 2px #000, 0 0 0 3.5px var(--text);
+  }
+
+  .swatch-checker {
+    background-image:
+      linear-gradient(45deg, #555 25%, transparent 25%),
+      linear-gradient(-45deg, #555 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #555 75%),
+      linear-gradient(-45deg, transparent 75%, #555 75%);
+    background-size: 8px 8px;
+    background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+    background-color: #222;
+  }
+
+  /* Modals */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    z-index: 40;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+
+  .modal-backdrop.show {
+    display: flex;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 460px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .modal-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  .setting-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .setting-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .setting-label strong {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--text);
+    cursor: pointer;
+  }
+
+  .setting-inline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    font-size: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+  }
+
+  .info-cell span {
+    display: block;
+    color: var(--muted);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .info-cell strong {
+    color: var(--text);
+    font-weight: 600;
+    word-break: break-word;
+  }
+
+  /* Layers List */
+  .layers-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 42dvh;
+    overflow-y: auto;
+  }
+
+  .layer-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-2);
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+  }
+
+  .layer-row.active {
+    border-color: var(--active);
+    background: #1d1d1d;
+  }
+
+  .layer-thumb {
+    width: 38px;
+    height: 38px;
+    border-radius: 6px;
+    border: 1px solid #333;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-image:
+      linear-gradient(45deg, #333 25%, transparent 25%),
+      linear-gradient(-45deg, #333 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #333 75%),
+      linear-gradient(-45deg, transparent 75%, #333 75%);
+    background-size: 8px 8px;
+    background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+    background-color: #1a1a1a;
+  }
+
+  .layer-thumb img,
+  .layer-thumb canvas {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .layer-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .layer-name {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .layer-sub {
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .layer-ctrls {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    flex-shrink: 0;
+  }
+
+  .layer-ctrls .icon-btn {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 4px;
+  }
+
+  .layer-ctrls .icon-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    background: var(--text);
+    color: var(--bg);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 50;
+    white-space: nowrap;
+    max-width: calc(100% - 24px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .num-input {
+    flex: 1;
+    min-width: 0;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 16px;
+    padding: 7px 10px;
+  }
+
+  input[type="file"] {
+    display: none;
+  }
+
+  .layer-count-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  /* Keep compact labels on narrow screens; NEVER flip workspace in landscape! */
+  @media (max-width: 780px) {
+    .btn-label {
+      display: none;
+    }
+
+    .status-pill {
+      max-width: 140px;
+      font-size: 10px;
+    }
+
+    .brand-title {
+      font-size: 12px;
+    }
+
+    footer .meta-dims {
+      display: none;
+    }
+  }
+
+  /* Compact height mode for phones in landscape — structure stays identical */
+  @media (max-height: 520px) {
+    header { min-height: 36px; padding: 2px 8px; }
+    footer { min-height: 34px; padding: 2px 8px; }
+    .icon-btn { min-width: 28px; min-height: 28px; padding: 4px; }
+    .icon-btn svg { width: 16px; height: 16px; }
+    .tool-rail { width: 40px; padding: 3px 3px; gap: 2px; }
+    .rail-sep { margin: 2px 0; }
+    .format-banner { min-height: 28px; padding: 2px 8px; font-size: 11px; }
+  }
+
+  /* Keep header actions scrollable on super-narrow screens */
+  header { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-title" style="font-size:20px;line-height:1;" aria-label="PNG Cutout">💩</div>
+      <div id="formatBadge" class="status-pill is-png" title="Статус формата активного слоя">PNG</div>
+    </div>
+    <div class="header-actions">
+      <button id="openLayerBtn" class="icon-btn" title="Добавить PNG, JPG, WEBP, GIF или видео">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span class="btn-label">Открыть</span>
+      </button>
+      <button id="layersBtn" class="icon-btn" title="Управление слоями (передний / задний, масштаб)">
+        <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <span class="btn-label">Слои</span>
+        <span id="layerCountBadge" class="layer-count-badge">2</span>
+      </button>
+      <button id="undoBtn" class="icon-btn" title="Отменить (Ctrl+Z)" disabled>
+        <svg viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+      </button>
+      <button id="redoBtn" class="icon-btn" title="Повторить (Ctrl+Y)" disabled>
+        <svg viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+      </button>
+      <button id="settingsBtn" class="icon-btn" title="Настройки, хромакей и информация">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button id="exportBtn" class="icon-btn" title="Экспорт: PNG, GIF или видео">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="btn-label">Экспорт</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Format Warning / GIF & Video Banner -->
+  <div id="formatBanner" class="format-banner">
+    <span id="formatBannerText">Файл не в формате PNG — конвертация нужна для прозрачности.</span>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button id="convertPngBtn" class="text-btn warn">Конвертировать в PNG</button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <!-- Tool Rail -->
+    <nav class="tool-rail" aria-label="Инструменты">
+      <button class="icon-btn" data-tool="move" title="Сдвиг и размер слоя (перетаскивание / масштаб)">
+        <svg viewBox="0 0 24 24"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+      </button>
+      <div class="rail-sep"></div>
+      <button class="icon-btn active" data-tool="lasso" title="Лассо (вырезает в PNG, GIF и видео)">
+        <svg viewBox="0 0 24 24"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1"/><path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
+      </button>
+      <button class="icon-btn" data-tool="polygon" title="Полигон (по точкам)">
+        <svg viewBox="0 0 24 24"><polygon points="12 2 21 8.5 18 20 6 20 3 8.5 12 2"/></svg>
+      </button>
+      <button class="icon-btn" data-tool="rect" title="Прямоугольник">
+        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/></svg>
+      </button>
+      <button class="icon-btn" data-tool="ellipse" title="Овал">
+        <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="7"/></svg>
+      </button>
+      <button class="icon-btn" data-tool="wand" title="Волшебная палочка / Хромакей (убрать цвет по клику)">
+        <svg viewBox="0 0 24 24"><path d="M15 4V2"/><path d="M15 16v-2"/><path d="M8 9h2"/><path d="M20 9h2"/><path d="M17.8 11.8 19 13"/><path d="M15 9h.01"/><path d="M17.8 6.2 19 5"/><path d="m3 21 9-9"/><path d="M12.2 6.2 11 5"/></svg>
+      </button>
+      <div class="rail-sep"></div>
+      <button class="icon-btn" data-tool="eraser" title="Ластик (стирает в PNG, GIF и видео)">
+        <svg viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+      </button>
+      <button class="icon-btn" data-tool="restore" title="Восстановить область слоя">
+        <svg viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+      </button>
+      <div class="rail-sep"></div>
+      <button id="resetLayerBtn" class="icon-btn" title="Сбросить вырезы и хромакей активного слоя">
+        <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+      </button>
+    </nav>
+
+    <!-- Canvas Stage -->
+    <main id="stageWrap" class="stage-wrap">
+      <div id="canvasContainer" class="canvas-container">
+        <div id="stageBackdrop" class="stage-backdrop"></div>
+        <div id="stageLayers" class="stage-layers"></div>
+        <div id="interactionLayer"></div>
+        <canvas id="overlayCanvas" width="900" height="600"></canvas>
+      </div>
+
+      <!-- Compact floating video bar -->
+      <div id="videoBar" class="video-bar">
+        <button id="videoBackBtn" class="icon-btn" style="min-width:26px;min-height:26px;padding:3px;" title="Назад 5 сек">
+          <svg viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+        </button>
+        <button id="videoPlayBtn" class="icon-btn" style="min-width:26px;min-height:26px;padding:3px;" title="Пауза / Воспроизведение">
+          <svg id="videoPlayIcon" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+        </button>
+        <button id="videoFwdBtn" class="icon-btn" style="min-width:26px;min-height:26px;padding:3px;" title="Вперёд 5 сек">
+          <svg viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
+        </button>
+        <input id="videoSeekRange" type="range" min="0" max="100" step="0.05" value="0" style="width:92px;min-width:64px;" title="Перемотка видео">
+        <span id="videoTimeLabel" class="meta-text" style="padding:0 3px;font-variant-numeric:tabular-nums;">0:00</span>
+        <button id="videoSpeedBtn" class="text-btn" style="padding:2px 6px;min-height:24px;font-size:11px;border:none;color:#facc15;" title="Скорость воспроизведения">1×</button>
+        <button id="videoMuteBtn" class="icon-btn" style="min-width:26px;min-height:26px;padding:3px;" title="Звук вкл / выкл">
+          <svg id="videoMuteIcon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+      </div>
+
+      <div id="dropOverlay" class="drop-overlay">
+        <div>Отпустите файл, чтобы добавить слой</div>
+        <div style="font-size:12px;color:#9a9a9a;">PNG, JPG, WEBP, BMP, анимированный GIF или видео (MP4/WebM)</div>
+      </div>
+
+      <!-- Selection Action Bar -->
+      <div id="selectionBar" class="selection-bar">
+        <button id="cutInsideBtn" class="text-btn primary" title="Сделать выделенную область прозрачной">Удалить внутри</button>
+        <button id="keepInsideBtn" class="text-btn" title="Удалить всё за пределами выделения">Оставить внутри</button>
+        <button id="copySelBtn" class="text-btn" title="Скопировать область в новый слой">Копия</button>
+        <button id="mirrorSelBtn" class="text-btn" title="Зеркальная копия области в новом слое">Зеркало</button>
+        <button id="cutSelBtn" class="text-btn" title="Перенести область в новый слой">Вырезать</button>
+        <button id="closePolyBtn" class="text-btn" style="display:none;">Замкнуть</button>
+        <button id="clearSelBtn" class="text-btn" title="Снять выделение (Esc)">Отмена</button>
+      </div>
+
+      <!-- Transform Bar -->
+      <div id="transformBar" class="transform-bar">
+        <span id="transformLayerName" class="meta-text" style="color:#fff;font-weight:600;max-width:110px;overflow:hidden;text-overflow:ellipsis;">Слой</span>
+        <button id="flipHBtn" class="text-btn" style="padding:3px 8px;min-height:26px;" title="Отразить по горизонтали">⇋</button>
+        <button id="flipVBtn" class="text-btn" style="padding:3px 8px;min-height:26px;" title="Отразить по вертикали">⇅</button>
+        <button id="mergeDownBtn" class="text-btn" style="padding:3px 8px;min-height:26px;" title="Склеить со слоем ниже">Склеить</button>
+        <button id="scaleDownBtn" class="text-btn" style="padding:3px 9px;min-height:26px;" title="Уменьшить слой">−</button>
+        <input id="layerScaleRange" type="range" min="10" max="300" value="100" title="Масштаб слоя">
+        <span id="layerScaleVal" class="meta-text" style="min-width:34px;text-align:right;">100%</span>
+        <button id="scaleUpBtn" class="text-btn" style="padding:3px 9px;min-height:26px;" title="Увеличить слой">+</button>
+        <button id="rotLeftBtn" class="text-btn" style="padding:3px 7px;min-height:26px;" title="Повернуть влево на 15°">↺</button>
+        <input id="layerRotRange" type="range" min="-180" max="180" value="0" style="width:76px;" title="Поворот слоя">
+        <span id="layerRotVal" class="meta-text" style="min-width:30px;text-align:right;">0°</span>
+        <button id="rotRightBtn" class="text-btn" style="padding:3px 7px;min-height:26px;" title="Повернуть вправо на 15°">↻</button>
+        <button id="centerLayerBtn" class="text-btn" style="padding:3px 8px;min-height:26px;">Центр</button>
+        <button id="fitLayerBtn" class="text-btn" style="padding:3px 8px;min-height:26px;">Вписать</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-group">
+      <span class="meta-text">Подложка:</span>
+      <button class="swatch-btn swatch-checker active" data-bg="checker" title="Прозрачность (шахматка)"></button>
+      <button class="swatch-btn" data-bg="yellow" style="background:#facc15;" title="Жёлтая подложка"></button>
+      <button class="swatch-btn" data-bg="white" style="background:#ffffff;" title="Белая подложка"></button>
+      <button class="swatch-btn" data-bg="black" style="background:#000000;" title="Чёрная подложка"></button>
+    </div>
+
+    <div class="footer-group">
+      <span id="metaDims" class="meta-text meta-dims">900 × 600 px</span>
+      <button id="zoomOutBtn" class="icon-btn" title="Уменьшить вид">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+      </button>
+      <span id="zoomLabel" class="meta-text" style="min-width:36px;text-align:center;">100%</span>
+      <button id="zoomInBtn" class="icon-btn" title="Увеличить вид">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+      </button>
+      <button id="zoomFitBtn" class="text-btn" style="padding:4px 8px;min-height:26px;font-size:11px;">Вписать</button>
+    </div>
+
+    <div class="footer-group" style="border-left:1px solid var(--border);padding-left:6px;gap:4px;">
+      <button id="footerPngBtn" class="text-btn" style="padding:3px 7px;min-height:26px;font-size:11px;" title="Скачать все слои как PNG">.PNG</button>
+      <button id="footerGifBtn" class="text-btn" style="padding:3px 7px;min-height:26px;font-size:11px;" title="Скачать анимацию как GIF">.GIF</button>
+      <button id="footerVideoBtn" class="text-btn" style="padding:3px 7px;min-height:26px;font-size:11px;" title="Скачать видео (MP4/WebM)">Видео</button>
+    </div>
+  </footer>
+</div>
+
+<!-- Layers Modal -->
+<div id="layersModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="layersTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="layersTitle" class="modal-title">Слои (сверху — передний план)</h2>
+      <button id="closeLayersBtn" class="icon-btn" title="Закрыть">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button id="addImgLayerBtn" class="text-btn primary" style="flex:1;">+ Фото / GIF / Видео</button>
+      <button id="addBgLayerBtn" class="text-btn" style="flex:1;">+ На задний план</button>
+      <button id="addColorLayerBtn" class="text-btn" title="Добавить цветовой слой">+ Цвет</button>
+    </div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+      <span class="meta-text" style="margin-right:2px;">Эффект:</span>
+      <button id="addFxStarsBtn" class="text-btn" style="padding:4px 8px;min-height:28px;font-size:11px;" title="Мерцающие звёзды поверх фона">✨ Звёзды</button>
+      <button id="addFxSparksBtn" class="text-btn" style="padding:4px 8px;min-height:28px;font-size:11px;" title="Поднимающиеся искры">🔥 Искры</button>
+      <button id="addFxSnowBtn" class="text-btn" style="padding:4px 8px;min-height:28px;font-size:11px;" title="Падающий снег">❄ Снег</button>
+      <button id="addFxRainBtn" class="text-btn" style="padding:4px 8px;min-height:28px;font-size:11px;" title="Дождь">🌧 Дождь</button>
+    </div>
+
+    <div id="layersList" class="layers-list"></div>
+
+    <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
+      <div class="setting-label">
+        <span>Размер активного слоя</span>
+        <strong id="modalScaleVal">100%</strong>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="modalScaleDown" class="text-btn" style="padding:3px 10px;">−</button>
+        <input id="modalScaleRange" type="range" min="10" max="300" value="100">
+        <button id="modalScaleUp" class="text-btn" style="padding:3px 10px;">+</button>
+      </div>
+
+      <div class="setting-label">
+        <span>Поворот активного слоя</span>
+        <strong id="modalRotVal">0°</strong>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="modalRotLeft" class="text-btn" style="padding:3px 9px;" title="−15°">↺</button>
+        <input id="modalRotRange" type="range" min="-180" max="180" value="0">
+        <button id="modalRotRight" class="text-btn" style="padding:3px 9px;" title="+15°">↻</button>
+        <button id="modalRotReset" class="text-btn" style="padding:3px 8px;" title="Сбросить поворот">0°</button>
+      </div>
+
+      <div class="setting-label">
+        <span>Прозрачность активного слоя</span>
+        <strong id="modalOpacityVal">100%</strong>
+      </div>
+      <input id="modalOpacityRange" type="range" min="5" max="100" value="100">
+    </div>
+  </div>
+</div>
+
+<!-- Settings / Chroma Key / Info Modal -->
+<div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="settingsTitle" class="modal-title">Настройки и хромакей</h2>
+      <button id="closeSettingsBtn" class="icon-btn" title="Закрыть">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-cell">
+        <span>Активный слой</span>
+        <strong id="infoName">demo_layer.png</strong>
+      </div>
+      <div class="info-cell">
+        <span>Формат</span>
+        <strong id="infoFormat">PNG (image/png)</strong>
+      </div>
+      <div class="info-cell">
+        <span>Размер сцены</span>
+        <strong id="infoDims">900 × 600 px</strong>
+      </div>
+      <div class="info-cell">
+        <span>Прозрачность (α)</span>
+        <strong id="infoAlpha">Активна (PNG)</strong>
+      </div>
+    </div>
+
+    <!-- Live Chroma Key for Video -->
+    <div style="border:1px solid var(--border);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface-2);">
+      <div class="setting-inline">
+        <label for="chromaToggle" style="font-size:12px;font-weight:600;">Хромакей (удаление цвета видео)</label>
+        <input id="chromaToggle" type="checkbox">
+      </div>
+      <div class="setting-inline">
+        <span style="font-size:12px;color:var(--muted);">Удаляемый цвет</span>
+        <input id="chromaColor" type="color" value="#00ff00" style="width:44px;height:26px;border:1px solid #333;background:transparent;border-radius:6px;cursor:pointer;">
+      </div>
+      <div class="setting-label">
+        <span>Допуск хромакея / палочки</span>
+        <strong id="wandTolVal">42</strong>
+      </div>
+      <input id="wandTolRange" type="range" min="0" max="150" value="42">
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>Размер кисти (ластик / восстановление)</span>
+        <strong id="brushSizeVal">28 px</strong>
+      </div>
+      <input id="brushSizeRange" type="range" min="4" max="150" value="28">
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>Смягчение края выреза (feather)</span>
+        <strong id="featherVal">1 px</strong>
+      </div>
+      <input id="featherRange" type="range" min="0" max="16" value="1">
+    </div>
+
+    <div class="setting-inline">
+      <label for="autoConvertToggle">Авто-конвертация JPG/WEBP в PNG</label>
+      <input id="autoConvertToggle" type="checkbox">
+    </div>
+
+    <div class="setting-inline">
+      <label for="customBgColor">Цвет жёлтой / своей подложки</label>
+      <input id="customBgColor" type="color" value="#facc15" style="width:44px;height:26px;border:1px solid #333;background:transparent;border-radius:6px;cursor:pointer;">
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid var(--border);">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button id="exportCompositeBtn" class="text-btn" style="flex:1;">Все слои (.PNG)</button>
+        <button id="exportPngModalBtn" class="text-btn primary" style="flex:1;">Слой (.PNG)</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button id="settingsGifBtn" class="text-btn" style="flex:1;">Скачать .GIF</button>
+        <button id="settingsVideoBtn" class="text-btn" style="flex:1;">Скачать видео</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Export Modal (PNG / GIF / Video) -->
+<div id="exportModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="exportTitle" class="modal-title">Экспорт: PNG, GIF и видео</h2>
+      <button id="closeExportBtn" class="icon-btn" title="Закрыть">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="setting-label"><span>Формат картинки</span><strong id="fmtHint"></strong></div>
+    <div style="display:flex;gap:6px;">
+      <button class="text-btn" data-format="png">PNG</button>
+      <button class="text-btn" data-format="ico">ICO</button>
+    </div>
+    <div class="setting-label"><span>Размер файла, px (картинка и GIF)</span><strong id="sizeHint">авто</strong></div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <input id="outWInput" class="num-input" type="number" inputmode="numeric" min="1" max="4096" placeholder="ширина" aria-label="Ширина">
+      <span class="meta-text">×</span>
+      <input id="outHInput" class="num-input" type="number" inputmode="numeric" min="1" max="4096" placeholder="высота" aria-label="Высота">
+    </div>
+    <div id="sizePresets" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
+    <div class="setting-inline">
+      <label for="trimToggle" style="font-size:12px;">Убрать пустые края (для своего размера и ICO)</label>
+      <input id="trimToggle" type="checkbox" checked>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="exportModalLayerPngBtn" class="text-btn primary" style="flex:1;">Активный слой (PNG)</button>
+      <button id="exportModalCompPngBtn" class="text-btn" style="flex:1;">Все слои (PNG)</button>
+    </div>
+
+    <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
+      <div class="setting-label">
+        <span>Длительность записи (GIF / видео)</span>
+        <strong id="recDurVal">3 сек</strong>
+      </div>
+      <input id="recDurRange" type="range" min="1" max="10" value="3">
+
+      <div class="setting-label">
+        <span>Частота кадров для GIF</span>
+        <strong id="gifFpsVal">10 FPS</strong>
+      </div>
+      <input id="gifFpsRange" type="range" min="5" max="20" value="10">
+
+      <div class="setting-label">
+        <span>Ширина GIF (меньше — быстрее)</span>
+        <strong id="gifWidthVal">480 px</strong>
+      </div>
+      <input id="gifWidthRange" type="range" min="240" max="900" step="20" value="480">
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="recordGifBtn" class="text-btn primary" style="flex:1;">Скачать .GIF</button>
+      <button id="recordVideoBtn" class="text-btn" style="flex:1;">Скачать видео</button>
+    </div>
+    <button id="stopRecordBtn" class="text-btn warn" style="display:none;width:100%;">Остановить и сохранить</button>
+
+    <div id="exportProgressWrap" style="display:none;flex-direction:column;gap:4px;">
+      <div class="setting-label">
+        <span id="exportProgressLabel">Подготовка...</span>
+        <strong id="exportProgressPct">0%</strong>
+      </div>
+      <div style="width:100%;height:6px;background:#222;border-radius:999px;overflow:hidden;">
+        <div id="exportProgressBar" style="width:0%;height:100%;background:#ffffff;transition:width 0.1s linear;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<!-- Hidden file inputs -->
+<input id="layerFileInput" type="file" accept="image/*,.gif,video/*">
+<input id="bgLayerFileInput" type="file" accept="image/*,.gif,video/*">
+
+<script>
+(() => {
+  // Fixed viewport-safe layout handles portrait & landscape seamlessly without flipping.
+
+  const stageWrap = document.getElementById('stageWrap');
+  const canvasContainer = document.getElementById('canvasContainer');
+  const stageBackdrop = document.getElementById('stageBackdrop');
+  const stageLayers = document.getElementById('stageLayers');
+  const interactionLayer = document.getElementById('interactionLayer');
+  const overlayCanvas = document.getElementById('overlayCanvas');
+  const overlayCtx = overlayCanvas.getContext('2d');
+  const dropOverlay = document.getElementById('dropOverlay');
+
+  const tmpMaskCanvas = document.createElement('canvas');
+  const tmpMaskCtx = tmpMaskCanvas.getContext('2d');
+
+  // UI refs
+  const formatBadge = document.getElementById('formatBadge');
+  const formatBanner = document.getElementById('formatBanner');
+  const formatBannerText = document.getElementById('formatBannerText');
+  const convertPngBtn = document.getElementById('convertPngBtn');
+  const layerCountBadge = document.getElementById('layerCountBadge');
+  const selectionBar = document.getElementById('selectionBar');
+  const transformBar = document.getElementById('transformBar');
+  const transformLayerName = document.getElementById('transformLayerName');
+  const layerScaleRange = document.getElementById('layerScaleRange');
+  const layerScaleVal = document.getElementById('layerScaleVal');
+  const closePolyBtn = document.getElementById('closePolyBtn');
+  const undoBtn = document.getElementById('undoBtn');
+  const redoBtn = document.getElementById('redoBtn');
+  const zoomLabel = document.getElementById('zoomLabel');
+  const metaDims = document.getElementById('metaDims');
+  const layersModal = document.getElementById('layersModal');
+  const layersList = document.getElementById('layersList');
+  const settingsModal = document.getElementById('settingsModal');
+  const videoBar = document.getElementById('videoBar');
+  const videoPlayIcon = document.getElementById('videoPlayIcon');
+  const videoMuteIcon = document.getElementById('videoMuteIcon');
+  const videoTimeLabel = document.getElementById('videoTimeLabel');
+  const videoSeekRange = document.getElementById('videoSeekRange');
+  const videoSpeedBtn = document.getElementById('videoSpeedBtn');
+  const VIDEO_SPEEDS = [0.25, 0.5, 1, 1.25, 1.5, 2];
+  let isSeekingVideo = false;
+  const toastEl = document.getElementById('toast');
+
+  const state = {
+    stageW: 900,
+    stageH: 600,
+    isAutoFullStage: true,
+    zoom: 1,
+    tool: 'lasso',
+    backdropMode: 'checker',
+    customBgColor: '#facc15',
+    brushSize: 28,
+    wandTol: 42,
+    feather: 1,
+    autoConvert: false,
+    layers: [],
+    activeLayerId: null,
+    nextId: 1,
+    selection: null,
+    isDrawing: false,
+    isDraggingLayer: false,
+    dragStartPt: null,
+    dragStartPos: null,
+    lastPt: null,
+    hoverPt: null,
+    rafId: null,
+  };
+
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+  }
+
+  function getActiveLayer() {
+    return state.layers.find(l => l.id === state.activeLayerId) || null;
+  }
+
+  function uid() {
+    return `layer_${state.nextId++}`;
+  }
+
+  function hexToRgb(hex) {
+    const clean = (hex || '#00ff00').replace('#', '');
+    const n = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  }
+
+  async function detectMediaFormat(file) {
+    const name = (file.name || '').toLowerCase();
+    const mime = (file.type || '').toLowerCase();
+    if (mime.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogv)$/.test(name)) {
+      return { kind: 'video', mime: mime || 'video/mp4', isPng: false, isGif: false, isVideo: true };
+    }
+    try {
+      const buf = await file.slice(0, 10).arrayBuffer();
+      const b = new Uint8Array(buf);
+      const isPng = b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47 &&
+                    b[4] === 0x0D && b[5] === 0x0A && b[6] === 0x1A && b[7] === 0x0A;
+      if (isPng) return { kind: 'png', mime: 'image/png', isPng: true, isGif: false, isVideo: false };
+      const isGif = b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38;
+      if (isGif) return { kind: 'gif', mime: 'image/gif', isPng: false, isGif: true, isVideo: false };
+    } catch {}
+    if (mime === 'image/png' || name.endsWith('.png')) return { kind: 'png', mime: 'image/png', isPng: true, isGif: false, isVideo: false };
+    if (mime === 'image/gif' || name.endsWith('.gif')) return { kind: 'gif', mime: 'image/gif', isPng: false, isGif: true, isVideo: false };
+    return { kind: 'other', mime: mime || 'image/unknown', isPng: false, isGif: false, isVideo: false };
+  }
+
+  function makeOpaqueMask(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const cx = c.getContext('2d', { willReadFrequently: true });
+    cx.fillStyle = '#ffffff';
+    cx.fillRect(0, 0, w, h);
+    return { canvas: c, ctx: cx };
+  }
+
+  // ---- GIF: decoder and per-frame cutouts (bitset per frame, 1 = transparent) ----
+  function decodeGif(buf) {
+    const b = new Uint8Array(buf);
+    let p = 6;
+    const u16 = () => { const v = b[p] | (b[p + 1] << 8); p += 2; return v; };
+    const W = u16(), H = u16(), flags = b[p];
+    p += 3;
+    const readPalette = (n) => { const t = b.subarray(p, p + n * 3); p += n * 3; return t; };
+    const globalPal = flags & 0x80 ? readPalette(2 << (flags & 7)) : null;
+    const skipBlocks = () => { while (p < b.length && b[p]) p += b[p] + 1; p++; };
+    const canvas = new Uint8ClampedArray(W * H * 4);
+    const raw = [];
+    let transparent = -1, disposal = 0, delay = 100;
+    while (p < b.length) {
+      const tag = b[p++];
+      if (tag === 0x21) {
+        if (b[p++] === 0xF9) {
+          const f = b[p + 1];
+          disposal = (f >> 2) & 7;
+          const d = b[p + 2] | (b[p + 3] << 8);
+          delay = d <= 1 ? 100 : d * 10; // browsers treat 0-10 ms as 100 ms
+          transparent = f & 1 ? b[p + 4] : -1;
+        }
+        skipBlocks();
+      } else if (tag === 0x2C) {
+        const x0 = u16(), y0 = u16(), w = u16(), h = u16(), f = b[p++];
+        const pal = f & 0x80 ? readPalette(2 << (f & 7)) : globalPal;
+        const minSize = b[p++];
+        const parts = [];
+        let len = 0;
+        while (p < b.length && b[p]) { parts.push(b.subarray(p + 1, p + 1 + b[p])); len += b[p]; p += b[p] + 1; }
+        p++;
+        const data = new Uint8Array(len);
+        let o = 0;
+        for (const part of parts) { data.set(part, o); o += part.length; }
+        const idx = lzwDecode(data, minSize, w * h);
+        const saved = disposal === 3 ? canvas.slice() : null;
+        const rows = [];
+        if (f & 0x40) { for (const [s, step] of [[0, 8], [4, 8], [2, 4], [1, 2]]) for (let y = s; y < h; y += step) rows.push(y); }
+        for (let r = 0; r < h; r++) {
+          const y = y0 + (rows.length ? rows[r] : r);
+          if (y >= H) continue;
+          for (let x = 0; x < w && x0 + x < W; x++) {
+            const c = idx[r * w + x];
+            if (c === transparent || !pal) continue;
+            const q = (y * W + x0 + x) * 4;
+            canvas[q] = pal[c * 3]; canvas[q + 1] = pal[c * 3 + 1]; canvas[q + 2] = pal[c * 3 + 2]; canvas[q + 3] = 255;
+          }
+        }
+        raw.push({ data: canvas.slice(), delay });
+        if (disposal === 3) canvas.set(saved);
+        else if (disposal === 2) {
+          for (let y = y0; y < Math.min(H, y0 + h); y++) canvas.fill(0, (y * W + x0) * 4, (y * W + Math.min(W, x0 + w)) * 4);
+        }
+        transparent = -1; disposal = 0; delay = 100;
+      } else break;
+    }
+    if (!raw.length) throw new Error('no frames');
+    return { w: W, h: H, frames: raw };
+  }
+
+  function lzwDecode(data, minSize, count) {
+    const out = new Uint8Array(count);
+    const prefix = new Uint16Array(4096), suffix = new Uint8Array(4096), stack = new Uint8Array(4097);
+    const clear = 1 << minSize, end = clear + 1;
+    for (let i = 0; i < clear; i++) suffix[i] = i;
+    let size = minSize + 1, next = end + 1, prev = -1, first = 0, bits = 0, nbits = 0, di = 0, oi = 0;
+    while (oi < count) {
+      while (nbits < size) {
+        if (di >= data.length) return out;
+        bits |= data[di++] << nbits; nbits += 8;
+      }
+      let code = bits & ((1 << size) - 1);
+      bits >>= size; nbits -= size;
+      if (code === clear) { size = minSize + 1; next = end + 1; prev = -1; continue; }
+      if (code === end) break;
+      if (prev < 0) { out[oi++] = first = suffix[code]; prev = code; continue; }
+      const cur = code;
+      let sp = 0;
+      if (code >= next) { stack[sp++] = first; code = prev; }
+      while (code >= clear) { stack[sp++] = suffix[code]; code = prefix[code]; }
+      first = suffix[code];
+      stack[sp++] = first;
+      if (next < 4096) {
+        prefix[next] = prev; suffix[next] = first; next++;
+        if (next === (1 << size) && size < 12) size++;
+      }
+      prev = cur;
+      while (sp && oi < count) out[oi++] = stack[--sp];
+    }
+    return out;
+  }
+
+  /** Very long or large GIFs are scaled down so that all frames fit in memory. */
+  function shrinkGif(gif) {
+    const budget = 300e6;
+    const total = gif.w * gif.h * 4 * gif.frames.length;
+    if (total <= budget) return gif;
+    const k = Math.sqrt(budget / total);
+    const w = Math.max(1, Math.round(gif.w * k)), h = Math.max(1, Math.round(gif.h * k));
+    const src = document.createElement('canvas'), dst = document.createElement('canvas');
+    src.width = gif.w; src.height = gif.h; dst.width = w; dst.height = h;
+    const sctx = src.getContext('2d'), dctx = dst.getContext('2d', { willReadFrequently: true });
+    for (const f of gif.frames) {
+      sctx.putImageData(new ImageData(f.data, gif.w, gif.h), 0, 0);
+      dctx.clearRect(0, 0, w, h);
+      dctx.drawImage(src, 0, 0, w, h);
+      f.data = dctx.getImageData(0, 0, w, h).data;
+    }
+    return { w, h, frames: gif.frames };
+  }
+
+  const bitGet = (bits, i) => (bits[i >> 5] >>> (i & 31)) & 1;
+  const bitsUnion = (a, b) => a.map((v, i) => v | b[i]);
+
+  /** Finds the background of one frame after another; one instance per wand tap. */
+  function createBackgroundFinder(w, h, rgb, tol) {
+    const tolSq = tol * tol * 3, n = w * h, stack = new Int32Array(n), words = (n + 31) >> 5;
+    const [r0, g0, b0] = rgb;
+    const matches = (d, p) => {
+      const i = p * 4;
+      if (d[i + 3] < 128) return false;
+      const dr = d[i] - r0, dg = d[i + 1] - g0, db = d[i + 2] - b0;
+      return dr * dr + dg * dg + db * db <= tolSq;
+    };
+    const flood = (d, seed, out) => {
+      let top = 0, count = 0;
+      const visit = (p) => {
+        if (bitGet(out, p) || !matches(d, p)) return;
+        out[p >> 5] |= 1 << (p & 31);
+        stack[top++] = p;
+        count++;
+      };
+      visit(seed);
+      while (top) {
+        const p = stack[--top], x = p % w;
+        if (x > 0) visit(p - 1);
+        if (x < w - 1) visit(p + 1);
+        if (p >= w) visit(p - w);
+        if (p < n - w) visit(p + w);
+      }
+      return count;
+    };
+    // If the subject covers the tapped point in this frame, take the largest matching
+    // area that overlaps the area found in the tapped frame.
+    return (d, seed, reference) => {
+      const direct = new Uint32Array(words);
+      if (flood(d, seed, direct) || !reference) return direct;
+      let visited = new Uint32Array(words), best = direct, bestCount = 0;
+      for (let p = 0; p < n; p++) {
+        if (!bitGet(reference, p) || bitGet(visited, p) || !matches(d, p)) continue;
+        const area = new Uint32Array(words);
+        const count = flood(d, p, area);
+        visited = bitsUnion(visited, area);
+        if (count > bestCount) { best = area; bestCount = count; }
+      }
+      return best;
+    };
+  }
+
+  /** Un-cuts a round brush segment in all frames at once. */
+  function clearCutSegment(cuts, w, h, a, b, r) {
+    const dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+    const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x) - r)), x1 = Math.min(w - 1, Math.ceil(Math.max(a.x, b.x) + r));
+    const y0 = Math.max(0, Math.floor(Math.min(a.y, b.y) - r)), y1 = Math.min(h - 1, Math.ceil(Math.max(a.y, b.y) + r));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const t = len ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / len)) : 0;
+        const ex = x - a.x - dx * t, ey = y - a.y - dy * t;
+        if (ex * ex + ey * ey > r * r) continue;
+        const p = y * w + x, word = p >> 5, keep = ~(1 << (p & 31));
+        for (let f = 0; f < cuts.length; f++) cuts[f][word] &= keep;
+      }
+    }
+  }
+
+  function gifFrameImage(layer, index) {
+    const img = new ImageData(new Uint8ClampedArray(layer.frames[index].data), layer.width, layer.height);
+    const cuts = layer.frameCuts && layer.frameCuts[index];
+    if (cuts) {
+      const d = img.data;
+      for (let k = 0; k < cuts.length; k++) {
+        const word = cuts[k];
+        if (!word) continue;
+        for (let bit = 0; bit < 32; bit++) if ((word >>> bit) & 1) d[(k * 32 + bit) * 4 + 3] = 0;
+      }
+    }
+    return img;
+  }
+
+  /** Redraws the visible GIF frame; call after the frame, the mask or the cuts change. */
+  function renderGifLayer(layer) {
+    layer.ctx.putImageData(gifFrameImage(layer, layer.frameIdx), 0, 0);
+    if (layer.hasCustomMask) {
+      layer.ctx.globalCompositeOperation = 'destination-in';
+      layer.ctx.drawImage(layer.maskCanvas, 0, 0);
+      layer.ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  function advanceGif(layer, nowMs) {
+    if (layer.frames.length < 2) return;
+    if (!layer.nextAt || nowMs - layer.nextAt > 1000) layer.nextAt = nowMs + layer.frames[layer.frameIdx].delay;
+    let moved = false;
+    while (nowMs >= layer.nextAt) {
+      layer.frameIdx = (layer.frameIdx + 1) % layer.frames.length;
+      layer.nextAt += layer.frames[layer.frameIdx].delay;
+      moved = true;
+    }
+    if (moved) renderGifLayer(layer);
+  }
+
+  function createCanvasLayerObj({ name, w, h, mime = 'image/png', isPng = true, isColor = false, color = '#facc15' }) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const origCanvas = document.createElement('canvas');
+    origCanvas.width = w; origCanvas.height = h;
+    const origCtx = origCanvas.getContext('2d');
+    if (isColor) {
+      ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
+      origCtx.fillStyle = color; origCtx.fillRect(0, 0, w, h);
+    }
+    const el = document.createElement('div');
+    el.className = 'layer-node';
+    el.appendChild(canvas);
+    return {
+      id: uid(), name, type: isColor ? 'color' : 'raster',
+      mime, isPng, isGifAnimated: false, isVideo: false, color,
+      width: w, height: h, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, visible: true,
+      canvas, ctx, origCanvas, origCtx, el, undoStack: [], redoStack: [],
+    };
+  }
+
+  function createGifLayerObj({ name, frames, w, h, frameIdx = 0 }) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const mask = makeOpaqueMask(w, h);
+    const el = document.createElement('div');
+    el.className = 'layer-node';
+    el.appendChild(canvas);
+    const layer = {
+      id: uid(), name, type: 'gif',
+      mime: 'image/gif', isPng: false, isGifAnimated: true, isVideo: false,
+      frames, frameIdx, nextAt: 0, frameCuts: null,
+      canvas, ctx: canvas.getContext('2d', { willReadFrequently: true }),
+      maskCanvas: mask.canvas, maskCtx: mask.ctx, hasCustomMask: false,
+      width: w, height: h, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, visible: true,
+      el, undoStack: [], redoStack: [],
+    };
+    renderGifLayer(layer);
+    return layer;
+  }
+
+  function createVideoLayerObj({ name, objectUrl, mime, videoEl, w, h }) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const procCanvas = document.createElement('canvas');
+    procCanvas.width = w; procCanvas.height = h;
+    const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+    const mask = makeOpaqueMask(w, h);
+
+    const el = document.createElement('div');
+    el.className = 'layer-node';
+    el.appendChild(canvas);
+
+    return {
+      id: uid(), name, type: 'video',
+      mime, isPng: false, isGifAnimated: false, isVideo: true,
+      objectUrl, videoEl,
+      canvas, ctx, procCanvas, procCtx,
+      maskCanvas: mask.canvas, maskCtx: mask.ctx, hasCustomMask: false,
+      chromaEnabled: false, chromaColor: '#00ff00', chromaTol: 42,
+      width: w, height: h, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, visible: true,
+      el, undoStack: [], redoStack: [],
+    };
+  }
+
+  // Live procedural animated FX layers (stars, sparks, snow, rain) on transparent background
+  function createFxLayerObj(fxType) {
+    const w = state.stageW, h = state.stageH;
+    const names = { stars: '✨ Звёзды', sparks: '🔥 Искры', snow: '❄ Снег', rain: '🌧 Дождь' };
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    const el = document.createElement('div');
+    el.className = 'layer-node';
+    el.appendChild(canvas);
+
+    const particles = [];
+    const count = fxType === 'stars' ? 110 : fxType === 'sparks' ? 55 : fxType === 'snow' ? 75 : 85;
+    for (let i = 0; i < count; i++) {
+      if (fxType === 'stars') {
+        const hue = Math.random() < 0.18 ? '200,225,255' : Math.random() < 0.15 ? '255,235,190' : '255,255,255';
+        particles.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: 0.7 + Math.random() * 2.2,
+          phase: Math.random() * Math.PI * 2,
+          speed: 1.2 + Math.random() * 3.0,
+          rgb: hue,
+          cross: Math.random() < 0.16,
+        });
+      } else if (fxType === 'sparks') {
+        particles.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: 1.2 + Math.random() * 2.8,
+          vy: -(35 + Math.random() * 85),
+          vx: (Math.random() - 0.5) * 34,
+          life: Math.random(),
+        });
+      } else if (fxType === 'snow') {
+        particles.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: 1.2 + Math.random() * 3.2,
+          vy: 22 + Math.random() * 48,
+          sway: Math.random() * Math.PI * 2,
+          alpha: 0.4 + Math.random() * 0.55,
+        });
+      } else {
+        particles.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          len: 14 + Math.random() * 26,
+          vy: 380 + Math.random() * 260,
+          vx: -65 - Math.random() * 35,
+          alpha: 0.25 + Math.random() * 0.45,
+        });
+      }
+    }
+
+    return {
+      id: uid(),
+      name: names[fxType] || 'Эффект',
+      type: 'fx',
+      fxType,
+      particles,
+      shootingStar: fxType === 'stars' ? { active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, cooldown: 2.5 } : null,
+      mime: 'image/png',
+      isPng: true,
+      isGifAnimated: false,
+      isVideo: false,
+      isFx: true,
+      width: w, height: h, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, visible: true,
+      canvas, ctx, el, undoStack: [], redoStack: [],
+    };
+  }
+
+  function renderFxLayerFrame(layer, tSec, dt) {
+    if (!layer.visible || !layer.ctx) return;
+    const ctx = layer.ctx, w = layer.width, h = layer.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (layer.fxType === 'stars') {
+      for (let i = 0; i < layer.particles.length; i++) {
+        const p = layer.particles[i];
+        const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(tSec * p.speed + p.phase));
+        ctx.fillStyle = `rgba(${p.rgb},${tw.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        if (p.cross && tw > 0.65) {
+          const arm = p.r * 3.8 * tw;
+          ctx.strokeStyle = `rgba(${p.rgb},${(tw * 0.6).toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.6, p.r * 0.35);
+          ctx.beginPath();
+          ctx.moveTo(p.x - arm, p.y); ctx.lineTo(p.x + arm, p.y);
+          ctx.moveTo(p.x, p.y - arm); ctx.lineTo(p.x, p.y + arm);
+          ctx.stroke();
+        }
+      }
+      const ss = layer.shootingStar;
+      if (ss) {
+        if (!ss.active) {
+          ss.cooldown -= dt;
+          if (ss.cooldown <= 0) {
+            ss.active = true;
+            ss.x = Math.random() * w * 0.7;
+            ss.y = Math.random() * h * 0.4;
+            ss.vx = 420 + Math.random() * 220;
+            ss.vy = 180 + Math.random() * 140;
+            ss.life = 0.65;
+          }
+        } else {
+          ss.x += ss.vx * dt;
+          ss.y += ss.vy * dt;
+          ss.life -= dt;
+          const a = Math.max(0, ss.life / 0.65);
+          const grad = ctx.createLinearGradient(ss.x, ss.y, ss.x - ss.vx * 0.14, ss.y - ss.vy * 0.14);
+          grad.addColorStop(0, `rgba(255,255,255,${a.toFixed(3)})`);
+          grad.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(ss.x, ss.y);
+          ctx.lineTo(ss.x - ss.vx * 0.14, ss.y - ss.vy * 0.14);
+          ctx.stroke();
+          if (ss.life <= 0) {
+            ss.active = false;
+            ss.cooldown = 3 + Math.random() * 5;
+          }
+        }
+      }
+    } else if (layer.fxType === 'sparks') {
+      for (let i = 0; i < layer.particles.length; i++) {
+        const p = layer.particles[i];
+        p.x += (p.vx + Math.sin(tSec * 2 + i) * 14) * dt;
+        p.y += p.vy * dt;
+        p.life -= dt * 0.45;
+        if (p.y < -10 || p.life <= 0) {
+          p.x = Math.random() * w;
+          p.y = h + Math.random() * 20;
+          p.life = 0.7 + Math.random() * 0.6;
+        }
+        const a = Math.max(0, Math.min(1, p.life));
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2.4);
+        g.addColorStop(0, `rgba(255,225,130,${a.toFixed(3)})`);
+        g.addColorStop(0.45, `rgba(255,115,20,${(a * 0.75).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(255,60,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (layer.fxType === 'snow') {
+      for (let i = 0; i < layer.particles.length; i++) {
+        const p = layer.particles[i];
+        p.y += p.vy * dt;
+        p.x += Math.sin(tSec * 1.1 + p.sway) * 18 * dt;
+        if (p.y > h + 8) { p.y = -8; p.x = Math.random() * w; }
+        if (p.x < -8) p.x = w + 8;
+        if (p.x > w + 8) p.x = -8;
+        ctx.fillStyle = `rgba(255,255,255,${p.alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (layer.fxType === 'rain') {
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < layer.particles.length; i++) {
+        const p = layer.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.y > h + p.len) { p.y = -p.len; p.x = Math.random() * (w + 160); }
+        ctx.strokeStyle = `rgba(190,225,255,${p.alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + p.vx * 0.04, p.y + p.len);
+        ctx.stroke();
+      }
+    }
+  }
+
+  let lastLoopMs = performance.now();
+
+  // Real-time render loop for active video & animated FX layers (supports live mask + chroma key!)
+  function renderVideoLayerFrame(layer) {
+    if (!layer.visible || !layer.videoEl || layer.videoEl.readyState < 2) return;
+    const w = layer.width, h = layer.height;
+    const ctx = layer.ctx;
+
+    if (layer.chromaEnabled) {
+      const pctx = layer.procCtx;
+      pctx.drawImage(layer.videoEl, 0, 0, w, h);
+      const imgData = pctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      const target = hexToRgb(layer.chromaColor);
+      const tol = layer.chromaTol;
+      const tolSq = tol * tol * 3;
+      const softSq = (tol + 24) * (tol + 24) * 3;
+      for (let i = 0; i < d.length; i += 4) {
+        const dr = d[i] - target.r;
+        const dg = d[i + 1] - target.g;
+        const db = d[i + 2] - target.b;
+        const distSq = dr * dr + dg * dg + db * db;
+        if (distSq <= tolSq) {
+          d[i + 3] = 0;
+        } else if (distSq < softSq) {
+          d[i + 3] = Math.round(((distSq - tolSq) / (softSq - tolSq)) * 255);
+        }
+      }
+      ctx.clearRect(0, 0, w, h);
+      ctx.putImageData(imgData, 0, 0);
+    } else {
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(layer.videoEl, 0, 0, w, h);
+    }
+
+    if (layer.hasCustomMask) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.drawImage(layer.maskCanvas, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  function formatTime(sec) {
+    if (!Number.isFinite(sec)) return '0:00';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  function videoLoop() {
+    const nowMs = performance.now();
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastLoopMs) / 1000));
+    lastLoopMs = nowMs;
+    const tSec = nowMs / 1000;
+    for (let i = 0; i < state.layers.length; i++) {
+      const l = state.layers[i];
+      if (l.isVideo) renderVideoLayerFrame(l);
+      else if (l.isFx) renderFxLayerFrame(l, tSec, dt);
+      else if (l.isGifAnimated) advanceGif(l, nowMs);
+    }
+    const active = getActiveLayer();
+    if (active && active.isVideo) {
+      const cur = active.videoEl.currentTime || 0;
+      const dur = active.videoEl.duration || 0;
+      videoTimeLabel.textContent = dur > 0 ? `${formatTime(cur)} / ${formatTime(dur)}` : formatTime(cur);
+      if (!isSeekingVideo && dur > 0) {
+        videoSeekRange.value = String((cur / dur) * 100);
+      }
+    }
+    state.rafId = requestAnimationFrame(videoLoop);
+  }
+
+  // Backdrop
+  function applyBackdrop() {
+    if (state.backdropMode === 'checker') {
+      stageBackdrop.style.backgroundColor = '#222222';
+      stageBackdrop.style.backgroundImage =
+        'linear-gradient(45deg, #363636 25%, transparent 25%), ' +
+        'linear-gradient(-45deg, #363636 25%, transparent 25%), ' +
+        'linear-gradient(45deg, transparent 75%, #363636 75%), ' +
+        'linear-gradient(-45deg, transparent 75%, #363636 75%)';
+      stageBackdrop.style.backgroundSize = '24px 24px';
+      stageBackdrop.style.backgroundPosition = '0 0, 0 12px, 12px -12px, -12px 0';
+    } else if (state.backdropMode === 'yellow') {
+      stageBackdrop.style.backgroundImage = 'none';
+      stageBackdrop.style.backgroundColor = state.customBgColor || '#facc15';
+    } else if (state.backdropMode === 'white') {
+      stageBackdrop.style.backgroundImage = 'none';
+      stageBackdrop.style.backgroundColor = '#ffffff';
+    } else {
+      stageBackdrop.style.backgroundImage = 'none';
+      stageBackdrop.style.backgroundColor = '#000000';
+    }
+  }
+
+  function getLayerTransformCss(layer) {
+    const rot = layer.rotation || 0;
+    const cx = layer.x + (layer.width * layer.scale) / 2;
+    const cy = layer.y + (layer.height * layer.scale) / 2;
+    return `translate(${cx}px, ${cy}px) rotate(${rot}deg) scale(${layer.flipX ? -layer.scale : layer.scale}, ${layer.flipY ? -layer.scale : layer.scale}) translate(${-layer.width / 2}px, ${-layer.height / 2}px)`;
+  }
+
+  function syncStageLayersDOM() {
+    stageLayers.innerHTML = '';
+    state.layers.forEach((layer, idx) => {
+      layer.el.style.zIndex = String(idx + 1);
+      layer.el.style.display = layer.visible ? 'block' : 'none';
+      layer.el.style.width = `${layer.width}px`;
+      layer.el.style.height = `${layer.height}px`;
+      layer.el.style.opacity = String(layer.opacity);
+      layer.el.style.transform = getLayerTransformCss(layer);
+      stageLayers.appendChild(layer.el);
+    });
+    layerCountBadge.textContent = String(state.layers.length);
+  }
+
+  function updateLayerTransformDOM(layer) {
+    if (!layer) return;
+    layer.el.style.width = `${layer.width}px`;
+    layer.el.style.height = `${layer.height}px`;
+    layer.el.style.opacity = String(layer.opacity);
+    layer.el.style.display = layer.visible ? 'block' : 'none';
+    layer.el.style.transform = getLayerTransformCss(layer);
+  }
+
+  function fitToStage() {
+    const availW = Math.max(120, stageWrap.clientWidth);
+    const availH = Math.max(100, stageWrap.clientHeight);
+    if (state.isAutoFullStage) {
+      state.stageW = Math.round(availW);
+      state.stageH = Math.round(availH);
+      const layer = state.layers[0];
+      if (state.layers.length === 1 && layer && layer.name === 'Слой 1' && layer.undoStack.length === 0) {
+        layer.width = state.stageW;
+        layer.height = state.stageH;
+        layer.canvas.width = state.stageW;
+        layer.canvas.height = state.stageH;
+        layer.origCanvas.width = state.stageW;
+        layer.origCanvas.height = state.stageH;
+        updateLayerTransformDOM(layer);
+      }
+      state.zoom = 1;
+      applyZoom();
+      updateStatusAndInfo();
+      return;
+    }
+    state.zoom = Math.max(0.1, Math.min(availW / state.stageW, availH / state.stageH, 4));
+    applyZoom();
+  }
+
+  function applyZoom() {
+    canvasContainer.style.width = `${Math.round(state.stageW * state.zoom)}px`;
+    canvasContainer.style.height = `${Math.round(state.stageH * state.zoom)}px`;
+    stageLayers.style.width = `${state.stageW}px`;
+    stageLayers.style.height = `${state.stageH}px`;
+    stageLayers.style.transformOrigin = '0 0';
+    stageLayers.style.transform = `scale(${state.zoom})`;
+    overlayCanvas.width = state.stageW;
+    overlayCanvas.height = state.stageH;
+    zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+    renderOverlay();
+  }
+
+  function updateVideoBar() {
+    const layer = getActiveLayer();
+    if (!layer || !layer.isVideo) {
+      videoBar.classList.remove('show');
+      return;
+    }
+    videoBar.classList.add('show');
+    const paused = layer.videoEl.paused;
+    videoPlayIcon.innerHTML = paused
+      ? '<polygon points="5 3 19 12 5 21 5 3"/>'
+      : '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+    const spd = layer.videoEl.playbackRate || 1;
+    videoSpeedBtn.textContent = `${spd}×`;
+    videoMuteIcon.innerHTML = layer.videoEl.muted
+      ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
+      : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
+  }
+
+  function updateStatusAndInfo() {
+    const layer = getActiveLayer();
+    metaDims.textContent = `${state.stageW} × ${state.stageH} px`;
+    document.getElementById('infoDims').textContent = `${state.stageW} × ${state.stageH} px`;
+    updateVideoBar();
+
+    if (!layer) {
+      formatBadge.className = 'status-pill';
+      formatBadge.textContent = 'Нет слоя';
+      formatBanner.classList.remove('show');
+      return;
+    }
+
+    document.getElementById('infoName').textContent = layer.name;
+    document.getElementById('infoFormat').textContent = layer.isVideo
+      ? 'ВИДЕО (живая маска)'
+      : layer.isGifAnimated
+        ? 'GIF (анимация + маска)'
+        : layer.type === 'color'
+          ? `Цвет (${layer.color})`
+          : `${(layer.mime || 'PNG').replace('image/', '').toUpperCase()}`;
+    document.getElementById('infoAlpha').textContent = layer.isVideo
+      ? (layer.chromaEnabled ? 'Маска + хромакей' : 'Живая маска')
+      : layer.isGifAnimated
+        ? 'Живая маска (анимация)'
+        : layer.isPng
+          ? 'Активна (PNG RGBA)'
+          : 'Нет (нужна конвертация)';
+
+    if (layer.isVideo) {
+      formatBadge.className = 'status-pill is-video';
+      formatBadge.textContent = `ВИДЕО ▶ · ${layer.name}`;
+      formatBanner.className = 'format-banner show info-media';
+      formatBannerText.textContent = `Видео «${layer.name}»: лассо/ластик вырезают фон вживую, палочка включает хромакей по цвету.`;
+      convertPngBtn.textContent = 'Кадр в PNG';
+      convertPngBtn.className = 'text-btn';
+    } else if (layer.isGifAnimated) {
+      formatBadge.className = 'status-pill is-gif';
+      formatBadge.textContent = `GIF ▶ · ${layer.name}`;
+      formatBanner.className = 'format-banner show info-media';
+      formatBannerText.textContent = `GIF «${layer.name}»: палочка убирает фон в каждом кадре, лассо и ластик режут все кадры сразу.`;
+      convertPngBtn.textContent = 'Кадр в PNG';
+      convertPngBtn.className = 'text-btn';
+    } else if (layer.isPng) {
+      formatBadge.className = 'status-pill is-png';
+      formatBadge.textContent = `PNG ✓ · ${layer.name}`;
+      formatBanner.className = 'format-banner';
+    } else {
+      const ext = (layer.mime || layer.name.split('.').pop() || 'файл').replace('image/', '').toUpperCase();
+      formatBadge.className = 'status-pill is-non-png';
+      formatBadge.textContent = `${ext} → не PNG`;
+      formatBanner.className = 'format-banner show';
+      formatBannerText.textContent = `Слой «${layer.name}» (${ext}) не PNG. Конвертировать в PNG для прозрачности?`;
+      convertPngBtn.textContent = 'Конвертировать в PNG';
+      convertPngBtn.className = 'text-btn warn';
+    }
+
+    const scalePct = Math.round(layer.scale * 100);
+    const opPct = Math.round(layer.opacity * 100);
+    const rotDeg = Math.round(layer.rotation || 0);
+    transformLayerName.textContent = layer.name;
+    layerScaleRange.value = String(Math.min(300, Math.max(10, scalePct)));
+    layerScaleVal.textContent = `${scalePct}%`;
+    document.getElementById('layerRotRange').value = String(rotDeg);
+    document.getElementById('layerRotVal').textContent = `${rotDeg}°`;
+    document.getElementById('modalRotRange').value = String(rotDeg);
+    document.getElementById('modalRotVal').textContent = `${rotDeg}°`;
+    document.getElementById('modalScaleRange').value = String(Math.min(300, Math.max(10, scalePct)));
+    document.getElementById('modalScaleVal').textContent = `${scalePct}%`;
+    document.getElementById('modalOpacityRange').value = String(opPct);
+    document.getElementById('modalOpacityVal').textContent = `${opPct}%`;
+
+    document.getElementById('chromaToggle').checked = Boolean(layer.chromaEnabled);
+    document.getElementById('chromaToggle').disabled = !layer.isVideo;
+    if (layer.isVideo) {
+      document.getElementById('chromaColor').value = layer.chromaColor || '#00ff00';
+      document.getElementById('wandTolRange').value = String(layer.chromaTol);
+      document.getElementById('wandTolVal').textContent = String(layer.chromaTol);
+    } else {
+      document.getElementById('wandTolRange').value = String(state.wandTol);
+      document.getElementById('wandTolVal').textContent = String(state.wandTol);
+    }
+
+    undoBtn.disabled = !layer.undoStack || layer.undoStack.length === 0;
+    redoBtn.disabled = !layer.redoStack || layer.redoStack.length === 0;
+    transformBar.classList.toggle('show', state.tool === 'move' && Boolean(layer));
+  }
+
+  function renderLayersModalList() {
+    layersList.innerHTML = '';
+    for (let i = state.layers.length - 1; i >= 0; i--) {
+      const layer = state.layers[i];
+      const row = document.createElement('div');
+      row.className = 'layer-row' + (layer.id === state.activeLayerId ? ' active' : '');
+
+      const thumb = document.createElement('div');
+      thumb.className = 'layer-thumb';
+      if (layer.type === 'color') {
+        thumb.style.background = layer.color;
+      } else {
+        const tc = document.createElement('canvas');
+        tc.width = 48; tc.height = 48;
+        const tctx = tc.getContext('2d');
+        tctx.translate(24, 24);
+        tctx.scale(layer.flipX ? -1 : 1, layer.flipY ? -1 : 1);
+        tctx.drawImage(layer.canvas, -24, -24, 48, 48);
+        thumb.appendChild(tc);
+      }
+
+      const meta = document.createElement('div');
+      meta.className = 'layer-meta';
+      const title = document.createElement('div');
+      title.className = 'layer-name';
+      title.textContent = layer.name;
+      const sub = document.createElement('div');
+      sub.className = 'layer-sub';
+      const tag = layer.isFx ? 'ЭФФЕКТ ▶' : layer.isVideo ? 'ВИДЕО ▶' : layer.isGifAnimated ? 'GIF ▶' : layer.type === 'color' ? 'ЦВЕТ' : layer.isPng ? 'PNG' : 'НЕ PNG';
+      const posLabel = i === state.layers.length - 1 ? 'передний' : i === 0 ? 'задний' : 'средний';
+      sub.textContent = `${tag} · ${Math.round(layer.scale * 100)}% · ${posLabel}`;
+      meta.appendChild(title);
+      meta.appendChild(sub);
+
+      const ctrls = document.createElement('div');
+      ctrls.className = 'layer-ctrls';
+
+      const visBtn = document.createElement('button');
+      visBtn.className = 'icon-btn';
+      visBtn.title = layer.visible ? 'Скрыть' : 'Показать';
+      visBtn.innerHTML = layer.visible
+        ? '<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
+        : '<svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+      visBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        layer.visible = !layer.visible;
+        updateLayerTransformDOM(layer);
+        renderLayersModalList();
+      });
+
+      const upBtn = document.createElement('button');
+      upBtn.className = 'icon-btn';
+      upBtn.title = 'Выше (на передний план)';
+      upBtn.disabled = i === state.layers.length - 1;
+      upBtn.innerHTML = '<svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg>';
+      upBtn.addEventListener('click', (e) => { e.stopPropagation(); moveLayer(layer.id, 1); });
+
+      const downBtn = document.createElement('button');
+      downBtn.className = 'icon-btn';
+      downBtn.title = 'Ниже (на задний план)';
+      downBtn.disabled = i === 0;
+      downBtn.innerHTML = '<svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>';
+      downBtn.addEventListener('click', (e) => { e.stopPropagation(); moveLayer(layer.id, -1); });
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'icon-btn danger';
+      delBtn.title = 'Удалить слой';
+      delBtn.disabled = state.layers.length <= 1;
+      delBtn.innerHTML = '<svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+      delBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteLayer(layer.id); });
+
+      ctrls.appendChild(visBtn);
+      ctrls.appendChild(upBtn);
+      ctrls.appendChild(downBtn);
+      ctrls.appendChild(delBtn);
+
+      row.appendChild(thumb);
+      row.appendChild(meta);
+      row.appendChild(ctrls);
+      row.addEventListener('click', () => selectLayer(layer.id));
+      layersList.appendChild(row);
+    }
+  }
+
+  function selectLayer(id) {
+    state.activeLayerId = id;
+    clearSelection();
+    updateStatusAndInfo();
+    renderLayersModalList();
+    renderOverlay();
+  }
+
+  function moveLayer(id, dir) {
+    const idx = state.layers.findIndex(l => l.id === id);
+    if (idx < 0) return;
+    const nextIdx = idx + dir;
+    if (nextIdx < 0 || nextIdx >= state.layers.length) return;
+    const [item] = state.layers.splice(idx, 1);
+    state.layers.splice(nextIdx, 0, item);
+    syncStageLayersDOM();
+    renderLayersModalList();
+    toast(dir > 0 ? 'Слой перемещён выше' : 'Слой перемещён ниже');
+  }
+
+  function deleteLayer(id) {
+    if (state.layers.length <= 1) return;
+    const idx = state.layers.findIndex(l => l.id === id);
+    if (idx < 0) return;
+    const removed = state.layers[idx];
+    if (removed.isVideo) {
+      try { removed.videoEl.pause(); URL.revokeObjectURL(removed.objectUrl); } catch {}
+    }
+    state.layers.splice(idx, 1);
+    if (state.activeLayerId === id) {
+      state.activeLayerId = state.layers[Math.min(idx, state.layers.length - 1)].id;
+    }
+    syncStageLayersDOM();
+    updateStatusAndInfo();
+    renderLayersModalList();
+    renderOverlay();
+    toast('Слой удалён');
+  }
+
+  function centerLayer(layer) {
+    if (!layer) return;
+    layer.x = (state.stageW - layer.width * layer.scale) / 2;
+    layer.y = (state.stageH - layer.height * layer.scale) / 2;
+    updateLayerTransformDOM(layer);
+    renderOverlay();
+  }
+
+  function fitLayerToStage(layer, mode = 'contain') {
+    if (!layer) return;
+    const sx = state.stageW / layer.width;
+    const sy = state.stageH / layer.height;
+    layer.scale = mode === 'cover' ? Math.max(sx, sy) : Math.min(sx, sy);
+    centerLayer(layer);
+    updateStatusAndInfo();
+    renderLayersModalList();
+  }
+
+  function setLayerScale(layer, newScale) {
+    if (!layer) return;
+    const clamped = Math.max(0.1, Math.min(4.0, newScale));
+    const cx = layer.x + (layer.width * layer.scale) / 2;
+    const cy = layer.y + (layer.height * layer.scale) / 2;
+    layer.scale = clamped;
+    layer.x = cx - (layer.width * clamped) / 2;
+    layer.y = cy - (layer.height * clamped) / 2;
+    updateLayerTransformDOM(layer);
+    updateStatusAndInfo();
+    renderLayersModalList();
+    renderOverlay();
+  }
+
+  function normalizeAngle(deg) {
+    let a = deg % 360;
+    if (a > 180) a -= 360;
+    if (a < -180) a += 360;
+    return a;
+  }
+
+  function setLayerRotation(layer, newDeg) {
+    if (!layer) return;
+    layer.rotation = normalizeAngle(newDeg);
+    updateLayerTransformDOM(layer);
+    updateStatusAndInfo();
+    renderOverlay();
+  }
+
+  // History for both raster canvas AND live GIF/Video masks!
+  function getEditableTargetCtx(layer) {
+    if (!layer) return null;
+    if (layer.isGifAnimated || layer.isVideo) return layer.maskCtx;
+    return layer.ctx;
+  }
+
+  // A step stores the bitmap only when it was edited; wand steps on GIF store just the frame cuts
+  function captureStep(layer, withBitmap) {
+    return {
+      img: withBitmap ? getEditableTargetCtx(layer).getImageData(0, 0, layer.width, layer.height) : null,
+      frameCuts: layer.frameCuts || null,
+      hasCustomMask: layer.hasCustomMask,
+    };
+  }
+
+  function restoreStep(layer, step) {
+    if (step.img) getEditableTargetCtx(layer).putImageData(step.img, 0, 0);
+    layer.hasCustomMask = step.hasCustomMask;
+    if (layer.isGifAnimated) {
+      layer.frameCuts = step.frameCuts;
+      renderGifLayer(layer);
+    }
+  }
+
+  function pushHistory(layer, withBitmap = true) {
+    if (!getEditableTargetCtx(layer)) return false;
+    try {
+      layer.undoStack.push(captureStep(layer, withBitmap));
+      if (layer.undoStack.length > 16) layer.undoStack.shift();
+      layer.redoStack.length = 0;
+      updateStatusAndInfo();
+      return true;
+    } catch { return false; }
+  }
+
+  function stepHistory(layer, from, to) {
+    const step = from.pop();
+    to.push(captureStep(layer, Boolean(step.img)));
+    restoreStep(layer, step);
+  }
+
+  function rollbackLastEdit(layer) {
+    if (!layer.undoStack.length) return;
+    stepHistory(layer, layer.undoStack, layer.redoStack);
+    layer.redoStack.pop();
+    updateStatusAndInfo();
+    renderLayersModalList();
+  }
+
+  function undo() {
+    const layer = getActiveLayer();
+    if (!layer || !layer.undoStack.length) return;
+    stepHistory(layer, layer.undoStack, layer.redoStack);
+    updateStatusAndInfo();
+    renderLayersModalList();
+    toast('Отменено');
+  }
+
+  function redo() {
+    const layer = getActiveLayer();
+    if (!layer || !layer.redoStack.length) return;
+    stepHistory(layer, layer.redoStack, layer.undoStack);
+    updateStatusAndInfo();
+    renderLayersModalList();
+    toast('Повторено');
+  }
+
+  // Convert active layer to static PNG frame
+  function convertActiveToPng() {
+    const layer = getActiveLayer();
+    if (!layer) return;
+    if (layer.isPng) { toast('Слой уже в формате PNG'); return; }
+    const baseName = layer.name.replace(/\.[^.]+$/, '') || 'layer';
+
+    if (layer.isGifAnimated || layer.isVideo) {
+      const newLayer = createCanvasLayerObj({
+        name: `${baseName}.png`, w: layer.width, h: layer.height, mime: 'image/png', isPng: true,
+      });
+      newLayer.ctx.drawImage(layer.canvas, 0, 0);
+      if (layer.isGifAnimated) {
+        newLayer.origCtx.putImageData(new ImageData(new Uint8ClampedArray(layer.frames[layer.frameIdx].data), layer.width, layer.height), 0, 0);
+      } else {
+        newLayer.origCtx.drawImage(layer.videoEl, 0, 0, layer.width, layer.height);
+        try { layer.videoEl.pause(); URL.revokeObjectURL(layer.objectUrl); } catch {}
+      }
+      newLayer.rotation = layer.rotation; newLayer.flipX = layer.flipX; newLayer.flipY = layer.flipY;
+      newLayer.x = layer.x; newLayer.y = layer.y; newLayer.scale = layer.scale;
+      newLayer.opacity = layer.opacity; newLayer.visible = layer.visible;
+      const idx = state.layers.findIndex(l => l.id === layer.id);
+      state.layers[idx] = newLayer;
+      state.activeLayerId = newLayer.id;
+      syncStageLayersDOM();
+      updateStatusAndInfo();
+      renderLayersModalList();
+      toast('Кадр переведён в PNG');
+      return;
+    }
+
+    // The canvas is already RGBA, only the label changes
+    layer.name = `${baseName}.png`;
+    layer.mime = 'image/png';
+    layer.isPng = true;
+    updateStatusAndInfo();
+    renderLayersModalList();
+    toast('Переведено в PNG (прозрачность активна)');
+  }
+
+  // Load image / GIF / Video file
+  async function loadFileAsLayer(file, position = 'top') {
+    if (!file) return;
+    const fmt = await detectMediaFormat(file);
+
+    if (fmt.isVideo) {
+      const objectUrl = URL.createObjectURL(file);
+      const video = document.createElement('video');
+      video.src = objectUrl;
+      video.loop = true;
+      video.muted = true;
+      video.playsInline = true;
+      video.crossOrigin = 'anonymous';
+      video.onloadedmetadata = () => {
+        const maxDim = 960;
+        let w = video.videoWidth || 640;
+        let h = video.videoHeight || 360;
+        if (w > maxDim || h > maxDim) {
+          const r = maxDim / Math.max(w, h);
+          w = Math.round(w * r);
+          h = Math.round(h * r);
+        }
+        const newLayer = createVideoLayerObj({ name: file.name, objectUrl, mime: fmt.mime, videoEl: video, w, h });
+        if (position === 'bottom') {
+          state.layers.unshift(newLayer);
+          fitLayerToStage(newLayer, 'cover');
+        } else {
+          state.layers.push(newLayer);
+          fitLayerToStage(newLayer, 'contain');
+        }
+        state.activeLayerId = newLayer.id;
+        syncStageLayersDOM();
+        updateStatusAndInfo();
+        renderLayersModalList();
+        video.play().catch(() => {});
+        toast(`Видео «${file.name}» добавлено — можно вырезать фон вживую!`);
+      };
+      video.onerror = () => {
+        toast('Не удалось открыть видеофайл (проверьте формат MP4/WebM)');
+      };
+      return;
+    }
+
+    if (!file.type.startsWith('image/') && !fmt.isGif) {
+      toast('Выберите изображение, GIF или видео');
+      return;
+    }
+
+    let gif = null;
+    if (fmt.isGif) {
+      try { gif = shrinkGif(decodeGif(await file.arrayBuffer())); } catch { gif = null; }
+      if (!gif) { fmt.isGif = false; toast('GIF повреждён — открыт как картинка'); }
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target.result;
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 2000;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (!fmt.isGif && (w > maxDim || h > maxDim)) {
+          const r = maxDim / Math.max(w, h);
+          w = Math.round(w * r);
+          h = Math.round(h * r);
+        }
+        let newLayer;
+        if (fmt.isGif) {
+          newLayer = createGifLayerObj({ name: file.name, frames: gif.frames, w: gif.w, h: gif.h });
+        } else {
+          newLayer = createCanvasLayerObj({ name: file.name, w, h, mime: fmt.mime, isPng: fmt.isPng });
+          newLayer.ctx.drawImage(img, 0, 0, w, h);
+          newLayer.origCtx.drawImage(img, 0, 0, w, h);
+        }
+
+        if (position === 'bottom') {
+          state.layers.unshift(newLayer);
+          fitLayerToStage(newLayer, 'cover');
+        } else {
+          state.layers.push(newLayer);
+          fitLayerToStage(newLayer, 'contain');
+        }
+        state.activeLayerId = newLayer.id;
+        syncStageLayersDOM();
+        updateStatusAndInfo();
+        renderLayersModalList();
+        renderOverlay();
+
+        if (fmt.isGif) toast(`GIF «${file.name}» добавлен — фон можно вырезать прямо по анимации!`);
+        else if (!fmt.isPng && state.autoConvert) convertActiveToPng();
+        else if (!fmt.isPng) toast('Открыт не PNG — нажмите «Конвертировать в PNG»');
+        else toast(`Добавлен PNG слой «${file.name}»`);
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function stageToLayerPt(stagePt, layer) {
+    const cx = layer.x + (layer.width * layer.scale) / 2;
+    const cy = layer.y + (layer.height * layer.scale) / 2;
+    const dx = stagePt.x - cx;
+    const dy = stagePt.y - cy;
+    const rad = -((layer.rotation || 0) * Math.PI) / 180;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    const rx = dx * cos - dy * sin;
+    const ry = dx * sin + dy * cos;
+    const fx = layer.flipX ? -1 : 1, fy = layer.flipY ? -1 : 1;
+    return { x: rx * fx / layer.scale + layer.width / 2, y: ry * fy / layer.scale + layer.height / 2 };
+  }
+
+  function layerToStagePt(pt, layer) {
+    const x = (pt.x - layer.width / 2) * layer.scale * (layer.flipX ? -1 : 1);
+    const y = (pt.y - layer.height / 2) * layer.scale * (layer.flipY ? -1 : 1);
+    const rad = ((layer.rotation || 0) * Math.PI) / 180;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    return {
+      x: x * cos - y * sin + layer.x + (layer.width * layer.scale) / 2,
+      y: x * sin + y * cos + layer.y + (layer.height * layer.scale) / 2,
+    };
+  }
+
+  function getStagePt(e) {
+    const rect = interactionLayer.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * state.stageW,
+      y: ((e.clientY - rect.top) / rect.height) * state.stageH,
+    };
+  }
+
+  function traceSelectionPath(ctx, sel) {
+    if (!sel) return false;
+    ctx.beginPath();
+    if (sel.type === 'lasso' || sel.type === 'polygon') {
+      if (!sel.points || sel.points.length < 2) return false;
+      ctx.moveTo(sel.points[0].x, sel.points[0].y);
+      for (let i = 1; i < sel.points.length; i++) ctx.lineTo(sel.points[i].x, sel.points[i].y);
+      if (sel.closed) ctx.closePath();
+      return true;
+    }
+    if (sel.type === 'rect') {
+      const x = Math.min(sel.x1, sel.x2), y = Math.min(sel.y1, sel.y2);
+      const rw = Math.abs(sel.x2 - sel.x1), rh = Math.abs(sel.y2 - sel.y1);
+      if (rw < 2 || rh < 2) return false;
+      ctx.rect(x, y, rw, rh);
+      return true;
+    }
+    if (sel.type === 'ellipse') {
+      const cx = (sel.x1 + sel.x2) / 2, cy = (sel.y1 + sel.y2) / 2;
+      const rx = Math.abs(sel.x2 - sel.x1) / 2, ry = Math.abs(sel.y2 - sel.y1) / 2;
+      if (rx < 2 || ry < 2) return false;
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      return true;
+    }
+    return false;
+  }
+
+  function renderOverlay() {
+    overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    const invZoom = 1 / Math.max(state.zoom, 0.15);
+    const layer = getActiveLayer();
+
+    if (state.tool === 'move' && layer && layer.visible) {
+      const bw = layer.width * layer.scale, bh = layer.height * layer.scale;
+      const cx = layer.x + bw / 2, cy = layer.y + bh / 2;
+      const rad = ((layer.rotation || 0) * Math.PI) / 180;
+      overlayCtx.save();
+      overlayCtx.translate(cx, cy);
+      overlayCtx.rotate(rad);
+      overlayCtx.strokeStyle = '#ffffff';
+      overlayCtx.lineWidth = Math.max(1.5, 2 * invZoom);
+      overlayCtx.setLineDash([6 * invZoom, 4 * invZoom]);
+      overlayCtx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+      overlayCtx.setLineDash([]);
+      const r = Math.max(4, 6 * invZoom);
+      [[-bw / 2, -bh / 2], [bw / 2, -bh / 2], [-bw / 2, bh / 2], [bw / 2, bh / 2]].forEach(([px, py]) => {
+        overlayCtx.beginPath();
+        overlayCtx.arc(px, py, r, 0, Math.PI * 2);
+        overlayCtx.fillStyle = '#facc15';
+        overlayCtx.fill();
+        overlayCtx.lineWidth = Math.max(1, 1.5 * invZoom);
+        overlayCtx.strokeStyle = '#000000';
+        overlayCtx.stroke();
+      });
+      // Top rotation knob indicator
+      overlayCtx.beginPath();
+      overlayCtx.moveTo(0, -bh / 2);
+      overlayCtx.lineTo(0, -bh / 2 - 22 * invZoom);
+      overlayCtx.strokeStyle = '#38bdf8';
+      overlayCtx.lineWidth = Math.max(1.5, 2 * invZoom);
+      overlayCtx.stroke();
+      overlayCtx.beginPath();
+      overlayCtx.arc(0, -bh / 2 - 22 * invZoom, Math.max(4, 6 * invZoom), 0, Math.PI * 2);
+      overlayCtx.fillStyle = '#38bdf8';
+      overlayCtx.fill();
+      overlayCtx.strokeStyle = '#000000';
+      overlayCtx.stroke();
+      overlayCtx.restore();
+    }
+
+    if (state.selection && traceSelectionPath(overlayCtx, state.selection)) {
+      overlayCtx.save();
+      if (state.selection.closed) {
+        overlayCtx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        overlayCtx.fill();
+      }
+      overlayCtx.lineWidth = Math.max(1.5, 2 * invZoom);
+      overlayCtx.strokeStyle = '#000000';
+      overlayCtx.setLineDash([6 * invZoom, 5 * invZoom]);
+      overlayCtx.stroke();
+      overlayCtx.strokeStyle = '#ffffff';
+      overlayCtx.lineDashOffset = 5 * invZoom;
+      overlayCtx.stroke();
+      overlayCtx.restore();
+
+      if (state.selection.type === 'polygon') {
+        overlayCtx.save();
+        for (let i = 0; i < state.selection.points.length; i++) {
+          const p = state.selection.points[i];
+          overlayCtx.beginPath();
+          overlayCtx.arc(p.x, p.y, Math.max(3, 5 * invZoom), 0, Math.PI * 2);
+          overlayCtx.fillStyle = i === 0 ? '#facc15' : '#ffffff';
+          overlayCtx.fill();
+          overlayCtx.lineWidth = Math.max(1, 1.5 * invZoom);
+          overlayCtx.strokeStyle = '#000000';
+          overlayCtx.stroke();
+        }
+        overlayCtx.restore();
+      }
+    }
+
+    if ((state.tool === 'eraser' || state.tool === 'restore') && state.hoverPt) {
+      overlayCtx.save();
+      overlayCtx.beginPath();
+      overlayCtx.arc(state.hoverPt.x, state.hoverPt.y, state.brushSize / 2, 0, Math.PI * 2);
+      overlayCtx.lineWidth = Math.max(1, 1.5 * invZoom);
+      overlayCtx.strokeStyle = state.tool === 'eraser' ? '#facc15' : '#22c55e';
+      overlayCtx.stroke();
+      overlayCtx.restore();
+    }
+
+    const hasReadySel = state.selection && (
+      (state.selection.type === 'polygon' && state.selection.points.length >= 2) || state.selection.closed
+    );
+    selectionBar.classList.toggle('show', Boolean(hasReadySel));
+    closePolyBtn.style.display = (state.selection && state.selection.type === 'polygon' && !state.selection.closed && state.selection.points.length >= 3)
+      ? 'inline-flex' : 'none';
+  }
+
+  function clearSelection() {
+    state.selection = null;
+    state.isDrawing = false;
+    renderOverlay();
+  }
+
+  function renderSelectionMask(layer, sel) {
+    tmpMaskCanvas.width = layer.width;
+    tmpMaskCanvas.height = layer.height;
+    tmpMaskCtx.clearRect(0, 0, layer.width, layer.height);
+    tmpMaskCtx.save();
+    if (state.feather > 0) tmpMaskCtx.filter = `blur(${state.feather}px)`;
+    const lcx = layer.x + (layer.width * layer.scale) / 2;
+    const lcy = layer.y + (layer.height * layer.scale) / 2;
+    tmpMaskCtx.translate(layer.width / 2, layer.height / 2);
+    tmpMaskCtx.scale((layer.flipX ? -1 : 1) / layer.scale, (layer.flipY ? -1 : 1) / layer.scale);
+    tmpMaskCtx.rotate(-((layer.rotation || 0) * Math.PI) / 180);
+    tmpMaskCtx.translate(-lcx, -lcy);
+    tmpMaskCtx.fillStyle = '#000000';
+    if (traceSelectionPath(tmpMaskCtx, sel)) tmpMaskCtx.fill();
+    tmpMaskCtx.restore();
+    return tmpMaskCanvas;
+  }
+
+  function cutSelection(layer, sel, mode) {
+    pushHistory(layer);
+    const mask = renderSelectionMask(layer, sel);
+    const targetCtx = getEditableTargetCtx(layer);
+    targetCtx.save();
+    targetCtx.globalCompositeOperation = mode === 'cut-inside' ? 'destination-out' : 'destination-in';
+    targetCtx.drawImage(mask, 0, 0);
+    targetCtx.restore();
+    if (layer.isGifAnimated || layer.isVideo) layer.hasCustomMask = true;
+    if (layer.isGifAnimated) renderGifLayer(layer);
+  }
+
+  /** Bounding box of visible pixels or null when everything is transparent. */
+  function opaqueBounds(canvas) {
+    const w = canvas.width, h = canvas.height;
+    const d = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+    let l = w, t = -1, r = -1, b = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] <= 8) continue;
+        if (x < l) l = x;
+        if (x > r) r = x;
+        if (t < 0) t = y;
+        b = y;
+      }
+    }
+    return r < 0 ? null : { x: l, y: t, w: r - l + 1, h: b - t + 1 };
+  }
+
+  /** Turns the selected area into a new layer above the source; a piece of a GIF stays animated. */
+  function copySelection({ cut = false, mirror = false } = {}) {
+    const layer = getActiveLayer();
+    if (!layer || !state.selection) return;
+    if (layer.isFx) {
+      clearSelection();
+      toast('Эффект анимирован — выберите слой с картинкой, GIF или видео');
+      return;
+    }
+    if (state.selection.type === 'polygon' && state.selection.points.length < 3) { toast('Добавьте хотя бы 3 точки'); return; }
+    const sel = { ...state.selection, closed: true };
+    const mask = renderSelectionMask(layer, sel);
+    const box = opaqueBounds(mask);
+    if (!box) { clearSelection(); toast('Выделение не попадает на слой'); return; }
+
+    const work = document.createElement('canvas');
+    work.width = box.w; work.height = box.h;
+    const wctx = work.getContext('2d', { willReadFrequently: true });
+    const crop = (paint) => {
+      wctx.globalCompositeOperation = 'source-over';
+      wctx.clearRect(0, 0, box.w, box.h);
+      paint();
+      wctx.globalCompositeOperation = 'destination-in';
+      if (layer.isGifAnimated && layer.hasCustomMask) wctx.drawImage(layer.maskCanvas, -box.x, -box.y);
+      wctx.drawImage(mask, -box.x, -box.y);
+    };
+    const base = layer.name.replace(/\.[^.]+$/, '') || 'layer';
+    const name = `${base} ${mirror ? 'зеркало' : cut ? 'вырезка' : 'копия'}`;
+    let piece;
+    if (layer.isGifAnimated) {
+      const frames = layer.frames.map((f, i) => {
+        crop(() => wctx.putImageData(gifFrameImage(layer, i), -box.x, -box.y));
+        return { data: wctx.getImageData(0, 0, box.w, box.h).data, delay: f.delay };
+      });
+      piece = createGifLayerObj({ name, frames, w: box.w, h: box.h, frameIdx: layer.frameIdx });
+      piece.nextAt = layer.nextAt;
+    } else {
+      crop(() => wctx.drawImage(layer.canvas, -box.x, -box.y));
+      piece = createCanvasLayerObj({ name, w: box.w, h: box.h });
+      piece.ctx.drawImage(work, 0, 0);
+      piece.origCtx.drawImage(work, 0, 0);
+    }
+    const center = layerToStagePt({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, layer);
+    piece.scale = layer.scale;
+    piece.rotation = layer.rotation;
+    piece.opacity = layer.opacity;
+    piece.flipX = Boolean(layer.flipX) !== mirror;
+    piece.flipY = Boolean(layer.flipY);
+    piece.x = center.x - (box.w * layer.scale) / 2;
+    piece.y = center.y - (box.h * layer.scale) / 2;
+
+    if (cut) {
+      if (!layer.isPng && !layer.isGifAnimated && !layer.isVideo) convertActiveToPng();
+      cutSelection(layer, sel, 'cut-inside');
+    }
+    state.layers.splice(state.layers.indexOf(layer) + 1, 0, piece);
+    state.activeLayerId = piece.id;
+    clearSelection();
+    setTool('move');
+    syncStageLayersDOM();
+    renderLayersModalList();
+    toast(mirror ? 'Зеркальная копия готова — перетащите её'
+      : cut ? 'Часть вырезана в новый слой — перетащите её' : 'Часть скопирована в новый слой — перетащите её');
+  }
+
+  function flipActiveLayer(axis) {
+    const layer = getActiveLayer();
+    if (!layer) return;
+    layer[axis] = !layer[axis];
+    updateLayerTransformDOM(layer);
+    renderLayersModalList();
+  }
+
+  function drawLayerTo(ctx, layer) {
+    ctx.save();
+    ctx.globalAlpha = layer.opacity;
+    ctx.translate(layer.x + (layer.width * layer.scale) / 2, layer.y + (layer.height * layer.scale) / 2);
+    ctx.rotate(((layer.rotation || 0) * Math.PI) / 180);
+    ctx.scale(layer.flipX ? -layer.scale : layer.scale, layer.flipY ? -layer.scale : layer.scale);
+    ctx.drawImage(layer.canvas, -layer.width / 2, -layer.height / 2, layer.width, layer.height);
+    ctx.restore();
+  }
+
+  /** Bakes the active layer into the one right below it. */
+  function mergeActiveLayerDown() {
+    const top = getActiveLayer();
+    if (!top) return;
+    const lower = state.layers[state.layers.indexOf(top) - 1];
+    if (!lower) { toast('Ниже нет слоя'); return; }
+    const still = l => l.type === 'raster' || l.type === 'color';
+    if (!still(top) || !still(lower)) { toast('Анимация остаётся отдельным слоем — соединится при экспорте'); return; }
+    if (!lower.visible) { toast('Нижний слой скрыт — включите его'); return; }
+    pushHistory(lower);
+    const ctx = lower.ctx;
+    ctx.save();
+    ctx.translate(lower.width / 2, lower.height / 2);
+    ctx.scale((lower.flipX ? -1 : 1) / lower.scale, (lower.flipY ? -1 : 1) / lower.scale);
+    ctx.rotate(-((lower.rotation || 0) * Math.PI) / 180);
+    ctx.translate(-(lower.x + (lower.width * lower.scale) / 2), -(lower.y + (lower.height * lower.scale) / 2));
+    drawLayerTo(ctx, top);
+    ctx.restore();
+    if (lower.type === 'color') lower.type = 'raster';
+    state.layers.splice(state.layers.indexOf(top), 1);
+    state.activeLayerId = lower.id;
+    syncStageLayersDOM();
+    updateStatusAndInfo();
+    renderLayersModalList();
+    renderOverlay();
+    toast(`Склеено со слоем «${lower.name}»`);
+  }
+
+  // Apply Cut Inside / Keep Inside on PNG, GIF (live mask!), and Video (live mask!)
+  function applySelectionCut(mode) {
+    const layer = getActiveLayer();
+    if (!layer || !state.selection) return;
+    if (layer.isFx) {
+      clearSelection();
+      toast('Эффект анимирован — выберите слой с картинкой, GIF или видео');
+      return;
+    }
+    if (!layer.isPng && !layer.isGifAnimated && !layer.isVideo) {
+      convertActiveToPng();
+    }
+    if (state.selection.type === 'polygon' && !state.selection.closed) {
+      if (state.selection.points.length < 3) { toast('Добавьте хотя бы 3 точки'); return; }
+      state.selection.closed = true;
+    }
+
+    cutSelection(layer, state.selection, mode);
+
+    clearSelection();
+    renderLayersModalList();
+    toast(mode === 'cut-inside'
+      ? (layer.isGifAnimated || layer.isVideo ? 'Область вырезана прямо с анимацией!' : 'Область удалена (виден слой ниже)')
+      : 'Фон вокруг удалён');
+  }
+
+  // Magic wand / Chroma Key picker
+  // Reverts the last wand tap if it turns out to be the first finger of a pinch
+  let wandRollback = null;
+  let gifWandBusy = false;
+
+  async function applyGifWand(layer, seed) {
+    if (gifWandBusy) return;
+    const { width: w, height: h, frames, frameIdx } = layer;
+    const src = frames[frameIdx].data, i = seed * 4;
+    if (src[i + 3] < 128) { toast('Здесь уже прозрачно'); return; }
+    let cancelled = false, applied = false;
+    wandRollback = () => {
+      cancelled = true;
+      if (applied) rollbackLastEdit(layer);
+    };
+    gifWandBusy = true;
+    try {
+      if (frames.length > 24) toast(`Ищу фон в ${frames.length} кадрах…`);
+      const find = createBackgroundFinder(w, h, [src[i], src[i + 1], src[i + 2]], state.wandTol);
+      const reference = find(src, seed, null);
+      const regions = [];
+      let sliceStart = performance.now();
+      for (let f = 0; f < frames.length; f++) {
+        if (performance.now() - sliceStart > 30) {
+          await new Promise(r => setTimeout(r, 0));
+          sliceStart = performance.now();
+          if (cancelled || !state.layers.includes(layer)) return;
+        }
+        regions.push(f === frameIdx ? reference : find(frames[f].data, seed, reference));
+      }
+      const before = layer.frameCuts;
+      const adds = regions.some((reg, f) => reg.some((v, k) => v & ~(before ? before[f][k] : 0)));
+      if (!adds) { toast('Здесь уже прозрачно'); return; }
+      applied = pushHistory(layer, false);
+      layer.frameCuts = before ? regions.map((reg, f) => bitsUnion(before[f], reg)) : regions;
+      renderGifLayer(layer);
+      renderLayersModalList();
+      toast(`Фон убран во всех кадрах (${frames.length})`);
+    } finally {
+      gifWandBusy = false;
+    }
+  }
+
+  function applyMagicWand(stagePt) {
+    wandRollback = null;
+    const layer = getActiveLayer();
+    if (!layer) return;
+    if (layer.isFx) {
+      toast('Эффект анимирован — выберите слой с картинкой, GIF или видео');
+      return;
+    }
+    const lp = stageToLayerPt(stagePt, layer);
+    const sx = Math.round(lp.x), sy = Math.round(lp.y);
+    if (sx < 0 || sy < 0 || sx >= layer.width || sy >= layer.height) return;
+
+    // For live VIDEO -> sample pixel & activate real-time chroma key!
+    if (layer.isVideo) {
+      layer.procCtx.drawImage(layer.videoEl, 0, 0, layer.width, layer.height);
+      const px = layer.procCtx.getImageData(sx, sy, 1, 1).data;
+      const hex = rgbToHex(px[0], px[1], px[2]);
+      const old = [layer.chromaEnabled, layer.chromaColor, layer.chromaTol];
+      wandRollback = () => {
+        [layer.chromaEnabled, layer.chromaColor, layer.chromaTol] = old;
+        updateStatusAndInfo();
+      };
+      layer.chromaEnabled = true;
+      layer.chromaColor = hex;
+      layer.chromaTol = state.wandTol;
+      updateStatusAndInfo();
+      toast(`Хромакей включён: удалён цвет ${hex}`);
+      return;
+    }
+
+    // For animated GIF -> find the background separately in every frame
+    if (layer.isGifAnimated) {
+      applyGifWand(layer, sy * layer.width + sx);
+      return;
+    }
+
+    if (!layer.isPng) convertActiveToPng();
+    const w = layer.width, h = layer.height;
+    const imgData = layer.ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+    const idx0 = (sy * w + sx) * 4;
+    if (data[idx0 + 3] === 0) return;
+
+    if (pushHistory(layer)) wandRollback = () => rollbackLastEdit(layer);
+    const r0 = data[idx0], g0 = data[idx0 + 1], b0 = data[idx0 + 2];
+    const tolSq = state.wandTol * state.wandTol * 3;
+    const visited = new Uint8Array(w * h);
+    const stack = [sx + sy * w];
+    visited[sx + sy * w] = 1;
+    while (stack.length > 0) {
+      const p = stack.pop();
+      const pi = p * 4;
+      const dr = data[pi] - r0, dg = data[pi + 1] - g0, db = data[pi + 2] - b0;
+      if (data[pi + 3] > 0 && (dr * dr + dg * dg + db * db) <= tolSq) {
+        data[pi + 3] = 0;
+        const x = p % w, y = (p - x) / w;
+        if (x > 0 && !visited[p - 1]) { visited[p - 1] = 1; stack.push(p - 1); }
+        if (x < w - 1 && !visited[p + 1]) { visited[p + 1] = 1; stack.push(p + 1); }
+        if (y > 0 && !visited[p - w]) { visited[p - w] = 1; stack.push(p - w); }
+        if (y < h - 1 && !visited[p + w]) { visited[p + w] = 1; stack.push(p + w); }
+      }
+    }
+    layer.ctx.putImageData(imgData, 0, 0);
+    renderLayersModalList();
+    toast('Цвет удалён до прозрачности');
+  }
+
+  // Eraser / Restore brush (works on PNG, GIF mask, and Video mask!)
+  function applyBrushStroke(layer, fromStage, toStage) {
+    if (!layer || layer.isFx) return;
+    const targetCtx = getEditableTargetCtx(layer);
+    if (!targetCtx) return;
+    const from = stageToLayerPt(fromStage, layer);
+    const to = stageToLayerPt(toStage, layer);
+    const size = state.brushSize / layer.scale;
+    const r = size / 2;
+    const isMask = layer.isGifAnimated || layer.isVideo;
+
+    if (state.tool === 'eraser') {
+      targetCtx.save();
+      targetCtx.globalCompositeOperation = 'destination-out';
+      targetCtx.lineCap = 'round';
+      targetCtx.lineJoin = 'round';
+      targetCtx.lineWidth = size;
+      targetCtx.beginPath();
+      targetCtx.moveTo(from.x, from.y);
+      targetCtx.lineTo(to.x, to.y);
+      targetCtx.stroke();
+      targetCtx.beginPath();
+      targetCtx.arc(to.x, to.y, r, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.restore();
+      if (isMask) layer.hasCustomMask = true;
+    } else if (state.tool === 'restore') {
+      if (isMask) {
+        targetCtx.save();
+        targetCtx.globalCompositeOperation = 'source-over';
+        targetCtx.strokeStyle = '#ffffff';
+        targetCtx.fillStyle = '#ffffff';
+        targetCtx.lineCap = 'round';
+        targetCtx.lineJoin = 'round';
+        targetCtx.lineWidth = size;
+        targetCtx.beginPath();
+        targetCtx.moveTo(from.x, from.y);
+        targetCtx.lineTo(to.x, to.y);
+        targetCtx.stroke();
+        targetCtx.beginPath();
+        targetCtx.arc(to.x, to.y, r, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.restore();
+        if (layer.frameCuts) clearCutSegment(layer.frameCuts, layer.width, layer.height, from, to, r);
+      } else {
+        const dist = Math.hypot(to.x - from.x, to.y - from.y);
+        const steps = Math.max(1, Math.ceil(dist / Math.max(2, r * 0.35)));
+        targetCtx.save();
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = from.x + (to.x - from.x) * t;
+          const y = from.y + (to.y - from.y) * t;
+          targetCtx.beginPath();
+          targetCtx.arc(x, y, r, 0, Math.PI * 2);
+          targetCtx.save();
+          targetCtx.clip();
+          targetCtx.drawImage(layer.origCanvas, 0, 0);
+          targetCtx.restore();
+        }
+        targetCtx.restore();
+      }
+    }
+    if (layer.isGifAnimated) renderGifLayer(layer);
+  }
+
+  // Multi-touch pinch zoom & two-finger rotate tracking
+  const activePointers = new Map();
+  let pinchState = null;
+  // Drag tools start once the finger moves, polygon on release: the first finger of a pinch edits nothing
+  let pendingDown = null;
+
+  function getPinchMetrics() {
+    const pts = Array.from(activePointers.values());
+    if (pts.length < 2) return null;
+    const dx = pts[1].clientX - pts[0].clientX;
+    const dy = pts[1].clientY - pts[0].clientY;
+    return {
+      dist: Math.max(10, Math.hypot(dx, dy)),
+      angle: Math.atan2(dy, dx) * (180 / Math.PI),
+    };
+  }
+
+  // Pointer events
+  interactionLayer.addEventListener('pointerdown', (e) => {
+    if (e.button === 2) return;
+    interactionLayer.setPointerCapture(e.pointerId);
+    activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+
+    // Start two-finger gesture (pinch zoom / layer scale + rotate)
+    if (activePointers.size === 2) {
+      if (state.isDrawing) state.selection = null;
+      pendingDown = null;
+      state.isDrawing = false;
+      state.isDraggingLayer = false;
+      const m = getPinchMetrics();
+      const layer = getActiveLayer();
+      pinchState = {
+        startDist: m.dist,
+        startAngle: m.angle,
+        startZoom: state.zoom,
+        startLayerScale: layer ? layer.scale : 1,
+        startLayerRot: layer ? (layer.rotation || 0) : 0,
+        mode: state.tool === 'move' ? 'layer' : 'view',
+        waitWand: state.tool === 'wand',
+      };
+      renderOverlay();
+      return;
+    }
+    if (activePointers.size > 2) return;
+
+    const pt = getStagePt(e);
+    state.hoverPt = pt;
+    if (state.tool === 'move' || state.tool === 'wand') beginTool(pt);
+    else pendingDown = { pt, x: e.clientX, y: e.clientY, slop: e.pointerType === 'mouse' ? 3 : 8 };
+  });
+
+  function beginTool(pt) {
+    if (state.tool === 'move') {
+      const layer = getActiveLayer();
+      if (!layer) return;
+      state.isDraggingLayer = true;
+      state.dragStartPt = pt;
+      state.dragStartPos = { x: layer.x, y: layer.y };
+      return;
+    }
+
+    if (state.tool === 'wand') {
+      applyMagicWand(pt);
+      return;
+    }
+
+    if (state.tool === 'eraser' || state.tool === 'restore') {
+      const layer = getActiveLayer();
+      if (!layer) return;
+      if (layer.isFx) {
+        toast('Эффект анимирован — выберите слой с картинкой, GIF или видео');
+        return;
+      }
+      if (!layer.isPng && !layer.isGifAnimated && !layer.isVideo) convertActiveToPng();
+      pushHistory(layer);
+      // The stroke edits the cuts in place; history keeps the originals
+      if (state.tool === 'restore' && layer.frameCuts) layer.frameCuts = layer.frameCuts.map(c => c.slice());
+      state.isDrawing = true;
+      state.lastPt = pt;
+      applyBrushStroke(layer, pt, pt);
+      return;
+    }
+
+    if (state.tool === 'polygon') {
+      if (!state.selection || state.selection.type !== 'polygon' || state.selection.closed) {
+        state.selection = { type: 'polygon', points: [pt], closed: false };
+      } else {
+        const first = state.selection.points[0];
+        const snapDist = Math.max(10, 14 / Math.max(state.zoom, 0.2));
+        if (state.selection.points.length >= 3 && Math.hypot(pt.x - first.x, pt.y - first.y) < snapDist) {
+          state.selection.closed = true;
+        } else {
+          state.selection.points.push(pt);
+        }
+      }
+      renderOverlay();
+      return;
+    }
+
+    if (state.tool === 'lasso') {
+      state.isDrawing = true;
+      state.selection = { type: 'lasso', points: [pt], closed: false };
+      renderOverlay();
+      return;
+    }
+
+    if (state.tool === 'rect' || state.tool === 'ellipse') {
+      state.isDrawing = true;
+      state.selection = { type: state.tool, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y, closed: false };
+      renderOverlay();
+    }
+  }
+
+  interactionLayer.addEventListener('pointermove', (e) => {
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    }
+    if (pinchState && activePointers.size >= 2) {
+      const m = getPinchMetrics();
+      if (!m) return;
+      const ratio = m.dist / pinchState.startDist;
+      const deltaAngle = m.angle - pinchState.startAngle;
+      if (pinchState.waitWand) {
+        if (Math.abs(ratio - 1) <= 0.06) return; // a resting second finger is not a pinch
+        pinchState.waitWand = false;
+        if (wandRollback) { wandRollback(); wandRollback = null; toast('Масштаб — палочка отменена'); }
+      }
+      if (pinchState.mode === 'layer') {
+        const layer = getActiveLayer();
+        if (layer) {
+          setLayerScale(layer, pinchState.startLayerScale * ratio);
+          setLayerRotation(layer, pinchState.startLayerRot + deltaAngle);
+        }
+      } else {
+        state.zoom = Math.max(0.15, Math.min(6, pinchState.startZoom * ratio));
+        applyZoom();
+      }
+      return;
+    }
+    const pt = getStagePt(e);
+    state.hoverPt = pt;
+
+    if (pendingDown) {
+      const far = Math.hypot(e.clientX - pendingDown.x, e.clientY - pendingDown.y) > pendingDown.slop;
+      if (!far || state.tool === 'polygon') return;
+      const start = pendingDown.pt;
+      pendingDown = null;
+      beginTool(start);
+    }
+
+    if (state.isDraggingLayer && state.tool === 'move') {
+      const layer = getActiveLayer();
+      if (layer && state.dragStartPt) {
+        layer.x = state.dragStartPos.x + (pt.x - state.dragStartPt.x);
+        layer.y = state.dragStartPos.y + (pt.y - state.dragStartPt.y);
+        updateLayerTransformDOM(layer);
+        renderOverlay();
+      }
+      return;
+    }
+
+    if (!state.isDrawing) {
+      if (state.tool === 'eraser' || state.tool === 'restore') renderOverlay();
+      return;
+    }
+
+    if (state.tool === 'eraser' || state.tool === 'restore') {
+      const layer = getActiveLayer();
+      if (layer) {
+        applyBrushStroke(layer, state.lastPt, pt);
+        state.lastPt = pt;
+      }
+      return;
+    }
+
+    if (state.tool === 'lasso' && state.selection) {
+      const last = state.selection.points[state.selection.points.length - 1];
+      if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 2.5) {
+        state.selection.points.push(pt);
+        renderOverlay();
+      }
+      return;
+    }
+
+    if ((state.tool === 'rect' || state.tool === 'ellipse') && state.selection) {
+      state.selection.x2 = pt.x;
+      state.selection.y2 = pt.y;
+      renderOverlay();
+    }
+  });
+
+  function finishPointer(e) {
+    if (e && e.pointerId !== undefined) activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) pinchState = null;
+    if (pendingDown) {
+      const start = pendingDown.pt;
+      pendingDown = null;
+      if (e && e.type === 'pointerup') beginTool(start);
+    }
+    if (state.isDraggingLayer) {
+      state.isDraggingLayer = false;
+      state.dragStartPt = null;
+      state.dragStartPos = null;
+    }
+    if (!state.isDrawing) return;
+    state.isDrawing = false;
+    state.lastPt = null;
+    const layer = getActiveLayer();
+    if (layer && (state.tool === 'eraser' || state.tool === 'restore')) {
+      renderLayersModalList();
+    }
+    if (state.selection && (state.selection.type === 'lasso' || state.selection.type === 'rect' || state.selection.type === 'ellipse')) {
+      state.selection.closed = true;
+      if (state.selection.type === 'lasso' && state.selection.points.length < 3) state.selection = null;
+      renderOverlay();
+    }
+  }
+
+  interactionLayer.addEventListener('pointerup', finishPointer);
+  interactionLayer.addEventListener('pointercancel', finishPointer);
+  interactionLayer.addEventListener('pointerleave', () => {
+    state.hoverPt = null;
+    if (state.tool === 'eraser' || state.tool === 'restore') renderOverlay();
+  });
+
+  interactionLayer.addEventListener('dblclick', () => {
+    if (state.selection && state.selection.type === 'polygon' && state.selection.points.length >= 3) {
+      state.selection.closed = true;
+      renderOverlay();
+    }
+  });
+
+  stageWrap.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (state.tool === 'move' && !e.ctrlKey && !e.metaKey) {
+      const layer = getActiveLayer();
+      if (layer) setLayerScale(layer, layer.scale * (e.deltaY < 0 ? 1.07 : 0.93));
+      return;
+    }
+    state.zoom = Math.max(0.15, Math.min(6, state.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+    applyZoom();
+  }, { passive: false });
+
+  stageWrap.addEventListener('dragover', (e) => { e.preventDefault(); dropOverlay.classList.add('show'); });
+  stageWrap.addEventListener('dragleave', (e) => { if (!stageWrap.contains(e.relatedTarget)) dropOverlay.classList.remove('show'); });
+  stageWrap.addEventListener('drop', (e) => {
+    e.preventDefault(); dropOverlay.classList.remove('show');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) loadFileAsLayer(file, 'top');
+  });
+
+  // Tools
+  document.querySelectorAll('[data-tool]').forEach(btn => {
+    btn.addEventListener('click', () => setTool(btn.dataset.tool));
+  });
+  function setTool(tool) {
+    state.tool = tool;
+    document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+    interactionLayer.style.cursor = tool === 'move' ? 'grab' : (tool === 'eraser' || tool === 'restore') ? 'none' : 'crosshair';
+    updateStatusAndInfo();
+    renderOverlay();
+  }
+
+  document.querySelectorAll('.swatch-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.backdropMode = btn.dataset.bg;
+      document.querySelectorAll('.swatch-btn').forEach(b => b.classList.toggle('active', b === btn));
+      applyBackdrop();
+    });
+  });
+
+  // Video bar controls
+  document.getElementById('videoPlayBtn').addEventListener('click', () => {
+    const l = getActiveLayer();
+    if (!l || !l.isVideo) return;
+    if (l.videoEl.paused) l.videoEl.play().catch(() => {});
+    else l.videoEl.pause();
+    updateVideoBar();
+  });
+  document.getElementById('videoBackBtn').addEventListener('click', () => {
+    const l = getActiveLayer();
+    if (!l || !l.isVideo) return;
+    l.videoEl.currentTime = Math.max(0, (l.videoEl.currentTime || 0) - 5);
+  });
+  document.getElementById('videoFwdBtn').addEventListener('click', () => {
+    const l = getActiveLayer();
+    if (!l || !l.isVideo) return;
+    const dur = l.videoEl.duration || 0;
+    l.videoEl.currentTime = dur > 0 ? Math.min(dur, (l.videoEl.currentTime || 0) + 5) : (l.videoEl.currentTime || 0) + 5;
+  });
+  videoSeekRange.addEventListener('pointerdown', () => { isSeekingVideo = true; });
+  videoSeekRange.addEventListener('pointerup', () => { isSeekingVideo = false; });
+  videoSeekRange.addEventListener('change', () => { isSeekingVideo = false; });
+  videoSeekRange.addEventListener('input', () => {
+    const l = getActiveLayer();
+    if (!l || !l.isVideo || !l.videoEl.duration) return;
+    l.videoEl.currentTime = (Number(videoSeekRange.value) / 100) * l.videoEl.duration;
+  });
+  videoSpeedBtn.addEventListener('click', () => {
+    const l = getActiveLayer();
+    if (!l || !l.isVideo) return;
+    const cur = l.videoEl.playbackRate || 1;
+    const idx = VIDEO_SPEEDS.indexOf(cur);
+    const next = VIDEO_SPEEDS[(idx + 1) % VIDEO_SPEEDS.length];
+    l.videoEl.playbackRate = next;
+    updateVideoBar();
+    toast(`Скорость видео: ${next}×`);
+  });
+  document.getElementById('videoMuteBtn').addEventListener('click', () => {
+    const l = getActiveLayer();
+    if (!l || !l.isVideo) return;
+    l.videoEl.muted = !l.videoEl.muted;
+    updateVideoBar();
+  });
+
+  // Export helpers
+  const exportOpts = { format: 'png', w: null, h: null, trim: true };
+  const hasCustomSize = () => Boolean(exportOpts.w || exportOpts.h);
+  const canvasToBlob = (canvas) => new Promise(r => canvas.toBlob(r, 'image/png'));
+
+  async function downloadCanvas(canvas, name) {
+    downloadBlob(await canvasToBlob(canvas), name);
+  }
+
+  function renderLayerCanvas(layer) {
+    const out = document.createElement('canvas');
+    out.width = layer.width; out.height = layer.height;
+    const octx = out.getContext('2d');
+    octx.translate(out.width / 2, out.height / 2);
+    octx.scale(layer.flipX ? -1 : 1, layer.flipY ? -1 : 1);
+    octx.drawImage(layer.canvas, -out.width / 2, -out.height / 2);
+    return out;
+  }
+
+  function renderStageCanvas() {
+    const out = document.createElement('canvas');
+    out.width = state.stageW; out.height = state.stageH;
+    drawCompositionTo(out.getContext('2d'), out.width, out.height, true);
+    return out;
+  }
+
+  function exportActiveLayerPng() {
+    const layer = getActiveLayer();
+    if (!layer) return;
+    const base = layer.name.replace(/\.[^.]+$/, '') || 'layer';
+    downloadCanvas(renderLayerCanvas(layer), `${base}_${layer.isGifAnimated ? 'frame' : 'cutout'}.png`);
+    toast(layer.isGifAnimated ? 'Сохранён кадр GIF с вырезом (PNG)' : 'Сохранён прозрачный PNG слоя');
+  }
+
+  function exportCompositePng() {
+    downloadCanvas(renderStageCanvas(), 'composition.png');
+    toast('Сохранён PNG со всеми слоями');
+  }
+
+  /** Requested size for content cw×ch; a missing side follows the proportions. */
+  function resolveSize(cw, ch, limit) {
+    const { w, h } = exportOpts;
+    const rw = w || (h ? h * cw / ch : cw), rh = h || (w ? w * ch / cw : ch);
+    const k = Math.min(1, limit / Math.max(rw, rh));
+    return [Math.max(1, Math.round(rw * k)), Math.max(1, Math.round(rh * k))];
+  }
+
+  /** Fits a part of the canvas into w×h, centered; big reductions go through halving steps. */
+  function renderToSize(src, box, w, h) {
+    const fit = Math.min(w / box.w, h / box.h);
+    const tw = Math.max(1, box.w * fit), th = Math.max(1, box.h * fit);
+    let cur = document.createElement('canvas');
+    cur.width = box.w; cur.height = box.h;
+    cur.getContext('2d').drawImage(src, -box.x, -box.y);
+    while (cur.width >= tw * 2 && cur.height >= th * 2) {
+      const half = document.createElement('canvas');
+      half.width = Math.max(1, cur.width >> 1); half.height = Math.max(1, cur.height >> 1);
+      half.getContext('2d').drawImage(cur, 0, 0, half.width, half.height);
+      cur = half;
+    }
+    const out = document.createElement('canvas');
+    out.width = w; out.height = h;
+    const octx = out.getContext('2d');
+    octx.imageSmoothingQuality = 'high';
+    octx.drawImage(cur, (w - tw) / 2, (h - th) / 2, tw, th);
+    return out;
+  }
+
+  async function encodeIco(canvases) {
+    const bodies = [];
+    for (const c of canvases) {
+      const w = c.width, h = c.height;
+      if (Math.max(w, h) >= 256) {
+        bodies.push(new Uint8Array(await (await canvasToBlob(c)).arrayBuffer()));
+        continue;
+      }
+      const d = c.getContext('2d').getImageData(0, 0, w, h).data;
+      const stride = Math.ceil(w / 32) * 4;
+      const body = new Uint8Array(40 + w * h * 4 + stride * h);
+      const v = new DataView(body.buffer);
+      v.setUint32(0, 40, true); v.setInt32(4, w, true); v.setInt32(8, h * 2, true);
+      v.setUint16(12, 1, true); v.setUint16(14, 32, true); v.setUint32(20, body.length - 40, true);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const s = (y * w + x) * 4, q = 40 + ((h - 1 - y) * w + x) * 4;
+          body[q] = d[s + 2]; body[q + 1] = d[s + 1]; body[q + 2] = d[s]; body[q + 3] = d[s + 3];
+          if (!d[s + 3]) body[40 + w * h * 4 + (h - 1 - y) * stride + (x >> 3)] |= 0x80 >> (x & 7);
+        }
+      }
+      bodies.push(body);
+    }
+    const head = new Uint8Array(6 + 16 * bodies.length);
+    const v = new DataView(head.buffer);
+    v.setUint16(2, 1, true); v.setUint16(4, bodies.length, true);
+    let offset = head.length;
+    bodies.forEach((b, i) => {
+      const q = 6 + 16 * i;
+      head[q] = canvases[i].width; head[q + 1] = canvases[i].height; // 256 is stored as 0
+      v.setUint16(q + 4, 1, true); v.setUint16(q + 6, 32, true);
+      v.setUint32(q + 8, b.length, true); v.setUint32(q + 12, offset, true);
+      offset += b.length;
+    });
+    return new Blob([head, ...bodies], { type: 'image/x-icon' });
+  }
+
+  async function exportImage(activeOnly) {
+    const ico = exportOpts.format === 'ico';
+    if (!ico && !hasCustomSize()) {
+      if (activeOnly) exportActiveLayerPng(); else exportCompositePng();
+      return;
+    }
+    const layer = getActiveLayer();
+    if (activeOnly && !layer) return;
+    const src = activeOnly ? renderLayerCanvas(layer) : renderStageCanvas();
+    const full = { x: 0, y: 0, w: src.width, h: src.height };
+    const box = (exportOpts.trim && opaqueBounds(src)) || full;
+    const sizes = ico && !hasCustomSize() ? [16, 32, 48, 256].map(v => [v, v]) : [resolveSize(box.w, box.h, ico ? 256 : 4096)];
+    const images = sizes.map(([w, h]) => renderToSize(src, box, w, h));
+    const base = activeOnly ? layer.name.replace(/\.[^.]+$/, '') || 'layer' : 'composition';
+    const label = sizes.map(([w, h]) => `${w}×${h}`).join(', ');
+    const suffix = sizes.length === 1 ? `_${sizes[0][0]}x${sizes[0][1]}` : '';
+    if (ico) downloadBlob(await encodeIco(images), `${base}${suffix}.ico`);
+    else await downloadCanvas(images[0], `${base}${suffix}.png`);
+    toast(`${ico ? 'ICO' : 'PNG'} ${label} сохранён`);
+  }
+
+  function syncExportOpts() {
+    const ico = exportOpts.format === 'ico';
+    const F = exportOpts.format.toUpperCase();
+    document.querySelectorAll('[data-format]').forEach(b => b.classList.toggle('primary', b.dataset.format === exportOpts.format));
+    document.querySelectorAll('[data-size]').forEach(b => {
+      const v = Number(b.dataset.size) || null;
+      b.classList.toggle('primary', v === exportOpts.w && v === exportOpts.h);
+    });
+    document.getElementById('fmtHint').textContent = ico ? 'до 256 px' : '';
+    document.getElementById('sizeHint').textContent = hasCustomSize()
+      ? `${exportOpts.w || 'авто'} × ${exportOpts.h || 'авто'}` : ico ? '16, 32, 48, 256' : 'авто';
+    document.getElementById('exportModalLayerPngBtn').textContent = `Активный слой (${F})`;
+    document.getElementById('exportModalCompPngBtn').textContent = `Все слои (${F})`;
+    gifWidthRange.disabled = hasCustomSize();
+    document.getElementById('gifWidthVal').textContent = hasCustomSize() ? 'свой размер' : `${gifWidthRange.value} px`;
+  }
+
+  // Wire buttons
+  document.getElementById('openLayerBtn').addEventListener('click', () => document.getElementById('layerFileInput').click());
+  document.getElementById('addImgLayerBtn').addEventListener('click', () => document.getElementById('layerFileInput').click());
+  document.getElementById('addBgLayerBtn').addEventListener('click', () => document.getElementById('bgLayerFileInput').click());
+  document.getElementById('layerFileInput').addEventListener('change', (e) => {
+    if (e.target.files[0]) loadFileAsLayer(e.target.files[0], 'top');
+    e.target.value = '';
+  });
+  document.getElementById('bgLayerFileInput').addEventListener('change', (e) => {
+    if (e.target.files[0]) loadFileAsLayer(e.target.files[0], 'bottom');
+    e.target.value = '';
+  });
+  function addFxLayer(fxType) {
+    const fxLayer = createFxLayerObj(fxType);
+    // Insert right at the bottom so it sits cleanly behind characters (over backdrop)
+    state.layers.unshift(fxLayer);
+    syncStageLayersDOM();
+    renderLayersModalList();
+    updateStatusAndInfo();
+    toast(`Добавлен слой «${fxLayer.name}» на фон (порядок можно менять)`);
+  }
+  document.getElementById('addFxStarsBtn').addEventListener('click', () => addFxLayer('stars'));
+  document.getElementById('addFxSparksBtn').addEventListener('click', () => addFxLayer('sparks'));
+  document.getElementById('addFxSnowBtn').addEventListener('click', () => addFxLayer('snow'));
+  document.getElementById('addFxRainBtn').addEventListener('click', () => addFxLayer('rain'));
+
+  document.getElementById('addColorLayerBtn').addEventListener('click', () => {
+    const cLayer = createCanvasLayerObj({
+      name: `Фон ${state.customBgColor}`, w: state.stageW, h: state.stageH,
+      mime: 'image/png', isPng: true, isColor: true, color: state.customBgColor,
+    });
+    state.layers.unshift(cLayer);
+    syncStageLayersDOM();
+    renderLayersModalList();
+    toast('Добавлен цветовой слой на задний план');
+  });
+
+  convertPngBtn.addEventListener('click', convertActiveToPng);
+  undoBtn.addEventListener('click', undo);
+  redoBtn.addEventListener('click', redo);
+  const exportModal = document.getElementById('exportModal');
+  const exportProgressWrap = document.getElementById('exportProgressWrap');
+  const exportProgressLabel = document.getElementById('exportProgressLabel');
+  const exportProgressPct = document.getElementById('exportProgressPct');
+  const exportProgressBar = document.getElementById('exportProgressBar');
+  const recordGifBtn = document.getElementById('recordGifBtn');
+  const recordVideoBtn = document.getElementById('recordVideoBtn');
+  const stopRecordBtn = document.getElementById('stopRecordBtn');
+  const recDurRange = document.getElementById('recDurRange');
+  const gifFpsRange = document.getElementById('gifFpsRange');
+  const gifWidthRange = document.getElementById('gifWidthRange');
+
+  let activeRecorder = null;
+  let gifAbort = false;
+
+  function setExportProgress(show, label = '', pct = 0) {
+    exportProgressWrap.style.display = show ? 'flex' : 'none';
+    exportProgressLabel.textContent = label;
+    const p = Math.max(0, Math.min(100, Math.round(pct)));
+    exportProgressPct.textContent = `${p}%`;
+    exportProgressBar.style.width = `${p}%`;
+  }
+
+  function drawCompositionTo(ctx, outW, outH, includeBackdrop = true, crop = null) {
+    ctx.clearRect(0, 0, outW, outH);
+    if (includeBackdrop) {
+      if (state.backdropMode === 'yellow') {
+        ctx.fillStyle = state.customBgColor || '#facc15';
+        ctx.fillRect(0, 0, outW, outH);
+      } else if (state.backdropMode === 'white') {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, outW, outH);
+      } else if (state.backdropMode === 'black') {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, outW, outH);
+      }
+    }
+    ctx.save();
+    if (crop) {
+      const s = Math.min(outW / crop.w, outH / crop.h);
+      ctx.translate((outW - crop.w * s) / 2, (outH - crop.h * s) / 2);
+      ctx.scale(s, s);
+      ctx.translate(-crop.x, -crop.y);
+      ctx.beginPath();
+      ctx.rect(crop.x, crop.y, crop.w, crop.h);
+      ctx.clip();
+    } else {
+      ctx.scale(outW / state.stageW, outH / state.stageH);
+    }
+    state.layers.forEach(layer => { if (layer.visible) drawLayerTo(ctx, layer); });
+    ctx.restore();
+  }
+
+  /** Stage area taken by visible layers; the whole stage when a backdrop fills it. */
+  function contentArea() {
+    const stage = { x: 0, y: 0, w: state.stageW, h: state.stageH };
+    if (!exportOpts.trim || state.backdropMode !== 'checker') return stage;
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    state.layers.forEach(layer => {
+      if (!layer.visible || layer.isFx) return;
+      [[0, 0], [layer.width, 0], [0, layer.height], [layer.width, layer.height]].forEach(([x, y]) => {
+        const p = layerToStagePt({ x, y }, layer);
+        l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y);
+      });
+    });
+    l = Math.max(0, l); t = Math.max(0, t); r = Math.min(stage.w, r); b = Math.min(stage.h, b);
+    return r - l >= 1 && b - t >= 1 ? { x: l, y: t, w: r - l, h: b - t } : stage;
+  }
+
+  // Compact offline GIF89a encoder (256-color palette + LZW + infinite loop)
+  // frames: [{ idx: Uint8Array, delayCs }]
+  async function encodeAnimatedGif(frames, width, height, useTransparent, onProgress) {
+    const parts = [];
+    let out = [];
+    const flush = () => { parts.push(new Uint8Array(out)); out = []; };
+    const writeByte = b => out.push(b & 0xff);
+    const writeBytes = arr => { for (let i = 0; i < arr.length; i++) out.push(arr[i] & 0xff); };
+    const writeShort = v => { writeByte(v & 0xff); writeByte((v >> 8) & 0xff); };
+    const writeStr = str => { for (let i = 0; i < str.length; i++) writeByte(str.charCodeAt(i)); };
+
+    // Build fixed 256-color palette: 6x6x6 RGB cube (0..215) + 39 grayscale (216..254) + transparent/black (255)
+    const palette = [];
+    const levels = [0, 51, 102, 153, 204, 255];
+    for (let r = 0; r < 6; r++)
+      for (let g = 0; g < 6; g++)
+        for (let b = 0; b < 6; b++)
+          palette.push(levels[r], levels[g], levels[b]);
+    for (let i = 0; i < 39; i++) {
+      const v = Math.round((i / 38) * 255);
+      palette.push(v, v, v);
+    }
+    palette.push(0, 0, 0); // index 255
+
+    const table = new Uint16Array(1 << 20); // (prefix << 8 | pixel) -> code
+    function lzwEncode(pixels, minCodeSize) {
+      const clearCode = 1 << minCodeSize;
+      const endCode = clearCode + 1;
+      let codeSize = minCodeSize + 1;
+      let nextCode = endCode + 1;
+      let bytes = new Uint8Array(pixels.length / 2 + 1024 | 0);
+      let n = 0, bitBuf = 0, bitCount = 0;
+      const emit = (code) => {
+        bitBuf |= code << bitCount;
+        bitCount += codeSize;
+        while (bitCount >= 8) {
+          if (n === bytes.length) { const bigger = new Uint8Array(n * 2); bigger.set(bytes); bytes = bigger; }
+          bytes[n++] = bitBuf & 0xff;
+          bitBuf >>= 8;
+          bitCount -= 8;
+        }
+      };
+      table.fill(0);
+      emit(clearCode);
+      let prefix = pixels[0];
+      for (let i = 1; i < pixels.length; i++) {
+        const k = pixels[i];
+        const key = (prefix << 8) | k;
+        const code = table[key];
+        if (code) { prefix = code; continue; }
+        emit(prefix);
+        if (nextCode < 4096) {
+          table[key] = nextCode++;
+          if (nextCode > (1 << codeSize) && codeSize < 12) codeSize++;
+        } else {
+          emit(clearCode);
+          table.fill(0);
+          nextCode = endCode + 1;
+          codeSize = minCodeSize + 1;
+        }
+        prefix = k;
+      }
+      emit(prefix);
+      emit(endCode);
+      if (bitCount > 0) { codeSize = 8 - bitCount; emit(0); }
+      return bytes.subarray(0, n);
+    }
+
+    // Header
+    writeStr('GIF89a');
+    writeShort(width);
+    writeShort(height);
+    writeByte(0xF7); // Global Color Table flag + 256 colors (size = 7)
+    writeByte(0);
+    writeByte(0);
+    writeBytes(palette);
+
+    // NETSCAPE2.0 loop extension (infinite loop)
+    writeBytes([0x21, 0xFF, 0x0B]);
+    writeStr('NETSCAPE2.0');
+    writeBytes([0x03, 0x01, 0x00, 0x00, 0x00]);
+
+    for (let f = 0; f < frames.length; f++) {
+      // Graphic Control Extension
+      writeBytes([0x21, 0xF9, 0x04]);
+      // Disposal: 2 (restore to background) if transparent, else 1
+      writeByte(useTransparent ? 0x09 : 0x04);
+      writeShort(frames[f].delayCs);
+      writeByte(useTransparent ? 255 : 0);
+      writeByte(0);
+
+      // Image Descriptor
+      writeByte(0x2C);
+      writeShort(0); writeShort(0);
+      writeShort(width); writeShort(height);
+      writeByte(0);
+
+      // LZW Data
+      const minCodeSize = 8;
+      writeByte(minCodeSize);
+      const encoded = lzwEncode(frames[f].idx, minCodeSize);
+      flush();
+      const blocks = new Uint8Array(encoded.length + Math.ceil(encoded.length / 255) + 1);
+      let q = 0;
+      for (let i = 0; i < encoded.length; i += 255) {
+        const chunk = encoded.subarray(i, i + 255);
+        blocks[q++] = chunk.length;
+        blocks.set(chunk, q);
+        q += chunk.length;
+      }
+      parts.push(blocks); // the last byte stays 0: block terminator
+      onProgress((f + 1) / frames.length);
+      await new Promise(r => setTimeout(r, 0));
+    }
+    writeByte(0x3B); // GIF trailer
+    flush();
+    return new Blob(parts, { type: 'image/gif' });
+  }
+
+  const cubeLevel = Uint8Array.from({ length: 256 }, (_, v) => Math.min(5, Math.round(v / 51)));
+  function quantizeFrame(d, useTransparent) {
+    const idx = new Uint8Array(d.length / 4);
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+      idx[p] = useTransparent && d[i + 3] < 128 ? 255 : cubeLevel[d[i]] * 36 + cubeLevel[d[i + 1]] * 6 + cubeLevel[d[i + 2]];
+    }
+    return idx;
+  }
+
+  function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = name;
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  let gifExporting = false;
+  async function startGifExport() {
+    if (activeRecorder || gifExporting) return;
+    gifExporting = true;
+    gifAbort = false;
+    const fps = Number(gifFpsRange.value);
+    const totalSlots = Math.max(2, Math.round(Number(recDurRange.value) * fps));
+    const useTransparent = state.backdropMode === 'checker';
+    const crop = hasCustomSize() ? contentArea() : null;
+    const scale = Math.min(1, Number(gifWidthRange.value) / state.stageW);
+    const [gw, gh] = crop ? resolveSize(crop.w, crop.h, 2000)
+      : [Math.max(120, Math.round(state.stageW * scale)), Math.max(90, Math.round(state.stageH * scale))];
+    // Small GIFs are rendered larger first, otherwise fine details break up
+    let over = 1;
+    if (crop) while (Math.max(crop.w / gw, crop.h / gh) >= over * 2) over *= 2;
+
+    const cap = document.createElement('canvas');
+    cap.width = gw * over; cap.height = gh * over;
+    const cctx = cap.getContext('2d', { willReadFrequently: true });
+    recordGifBtn.disabled = true;
+    recordVideoBtn.disabled = true;
+    stopRecordBtn.style.display = 'inline-flex';
+    try {
+      // Frames are taken on a real-time grid; missed slots are skipped so the speed stays right
+      const taken = [];
+      const start = performance.now();
+      let slot = 0;
+      while (slot < totalSlots) {
+        await new Promise(r => setTimeout(r, Math.max(0, start + (slot * 1000) / fps - performance.now())));
+        if (gifAbort) break;
+        drawCompositionTo(cctx, cap.width, cap.height, !useTransparent, crop);
+        const frame = over === 1 ? cctx : renderToSize(cap, { x: 0, y: 0, w: cap.width, h: cap.height }, gw, gh).getContext('2d');
+        taken.push({ idx: quantizeFrame(frame.getImageData(0, 0, gw, gh).data, useTransparent), slot });
+        setExportProgress(true, `Запись кадров GIF (${slot + 1}/${totalSlots})...`, ((slot + 1) / totalSlots) * 50);
+        slot = Math.max(slot + 1, Math.floor(((performance.now() - start) * fps) / 1000));
+      }
+      stopRecordBtn.style.display = 'none';
+      if (!taken.length) return;
+      const cs = v => Math.floor((v * 100) / fps);
+      taken.forEach((f, i) => { f.delayCs = Math.max(2, cs(i + 1 < taken.length ? taken[i + 1].slot : f.slot + 1) - cs(f.slot)); });
+      const blob = await encodeAnimatedGif(taken, gw, gh, useTransparent, k => setExportProgress(true, 'Кодирование .GIF...', 50 + k * 50));
+      downloadBlob(blob, crop ? `animation_${gw}x${gh}.gif` : 'animation.gif');
+      toast(`GIF готов (${taken.length} кадров, ${gw}×${gh})`);
+    } catch {
+      toast('Ошибка кодирования GIF — попробуйте меньший размер');
+    } finally {
+      gifExporting = false;
+      stopRecordBtn.style.display = 'none';
+      recordGifBtn.disabled = false;
+      recordVideoBtn.disabled = false;
+      setExportProgress(false);
+    }
+  }
+
+  function startVideoExport() {
+    if (activeRecorder || gifExporting) return;
+    if (typeof MediaRecorder === 'undefined') {
+      toast('Браузер не поддерживает запись видео (попробуйте GIF)');
+      return;
+    }
+    const durSec = Number(recDurRange.value);
+    const out = document.createElement('canvas');
+    out.width = state.stageW;
+    out.height = state.stageH;
+    const octx = out.getContext('2d');
+    const stream = out.captureStream(30);
+
+    const candidates = [
+      'video/mp4',
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm',
+    ];
+    let mimeType = '';
+    for (const c of candidates) {
+      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c)) {
+        mimeType = c;
+        break;
+      }
+    }
+
+    const chunks = [];
+    let recorder;
+    try {
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    } catch {
+      toast('Не удалось запустить запись видео');
+      return;
+    }
+    activeRecorder = recorder;
+    let recTimer = null;
+    let drawRaf = null;
+    const startMs = performance.now();
+
+    const drawLoop = () => {
+      if (!activeRecorder) return;
+      drawCompositionTo(octx, out.width, out.height, true);
+      const elapsed = (performance.now() - startMs) / 1000;
+      const pct = Math.min(100, (elapsed / durSec) * 100);
+      setExportProgress(true, `Запись видео (${elapsed.toFixed(1)}/${durSec} с)...`, pct);
+      drawRaf = requestAnimationFrame(drawLoop);
+    };
+
+    recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+    recorder.onstop = () => {
+      activeRecorder = null;
+      if (drawRaf) cancelAnimationFrame(drawRaf);
+      if (recTimer) clearTimeout(recTimer);
+      stopRecordBtn.style.display = 'none';
+      recordGifBtn.disabled = false;
+      recordVideoBtn.disabled = false;
+      setExportProgress(false);
+      const actualMime = recorder.mimeType || mimeType || 'video/webm';
+      const ext = actualMime.includes('mp4') ? 'mp4' : 'webm';
+      const blob = new Blob(chunks, { type: actualMime });
+      downloadBlob(blob, `composition.${ext}`);
+      toast(`Видео сохранено (.${ext})`);
+    };
+
+    recordGifBtn.disabled = true;
+    recordVideoBtn.disabled = true;
+    stopRecordBtn.style.display = 'inline-flex';
+    recorder.start(100);
+    drawLoop();
+    recTimer = setTimeout(() => {
+      if (activeRecorder && activeRecorder.state !== 'inactive') activeRecorder.stop();
+    }, durSec * 1000);
+  }
+
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    exportModal.classList.add('show');
+  });
+  document.getElementById('closeExportBtn').addEventListener('click', () => exportModal.classList.remove('show'));
+  exportModal.addEventListener('click', (e) => { if (e.target === exportModal) exportModal.classList.remove('show'); });
+  document.getElementById('exportModalLayerPngBtn').addEventListener('click', () => exportImage(true));
+  document.getElementById('exportModalCompPngBtn').addEventListener('click', () => exportImage(false));
+  document.getElementById('sizePresets').innerHTML = ['Авто', 16, 32, 48, 64, 128, 256, 512]
+    .map(v => `<button class="text-btn" data-size="${v === 'Авто' ? 0 : v}">${v}</button>`).join('');
+  const outWInput = document.getElementById('outWInput'), outHInput = document.getElementById('outHInput');
+  document.querySelectorAll('[data-format]').forEach(b => b.addEventListener('click', () => { exportOpts.format = b.dataset.format; syncExportOpts(); }));
+  document.querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => {
+    exportOpts.w = exportOpts.h = Number(b.dataset.size) || null;
+    outWInput.value = outHInput.value = exportOpts.w || '';
+    syncExportOpts();
+  }));
+  [[outWInput, 'w'], [outHInput, 'h']].forEach(([input, key]) => {
+    input.addEventListener('input', () => {
+      const v = Math.floor(Number(input.value));
+      exportOpts[key] = v > 0 ? Math.min(4096, v) : null;
+      syncExportOpts();
+    });
+    input.addEventListener('blur', () => { input.value = exportOpts[key] || ''; scheduleRefit(); });
+  });
+  document.getElementById('trimToggle').addEventListener('change', (e) => { exportOpts.trim = e.target.checked; });
+  syncExportOpts();
+  document.getElementById('exportPngModalBtn').addEventListener('click', exportActiveLayerPng);
+  document.getElementById('exportCompositeBtn').addEventListener('click', exportCompositePng);
+
+  recDurRange.addEventListener('input', () => { document.getElementById('recDurVal').textContent = `${recDurRange.value} сек`; });
+  gifFpsRange.addEventListener('input', () => { document.getElementById('gifFpsVal').textContent = `${gifFpsRange.value} FPS`; });
+  gifWidthRange.addEventListener('input', () => { document.getElementById('gifWidthVal').textContent = `${gifWidthRange.value} px`; });
+
+  recordGifBtn.addEventListener('click', startGifExport);
+  recordVideoBtn.addEventListener('click', startVideoExport);
+  stopRecordBtn.addEventListener('click', () => {
+    gifAbort = true;
+    if (activeRecorder && activeRecorder.state !== 'inactive') activeRecorder.stop();
+  });
+
+  document.getElementById('footerPngBtn').addEventListener('click', exportCompositePng);
+  document.getElementById('footerGifBtn').addEventListener('click', () => {
+    exportModal.classList.add('show');
+    startGifExport();
+  });
+  document.getElementById('footerVideoBtn').addEventListener('click', () => {
+    exportModal.classList.add('show');
+    startVideoExport();
+  });
+  document.getElementById('settingsGifBtn').addEventListener('click', () => {
+    settingsModal.classList.remove('show');
+    exportModal.classList.add('show');
+    startGifExport();
+  });
+  document.getElementById('settingsVideoBtn').addEventListener('click', () => {
+    settingsModal.classList.remove('show');
+    exportModal.classList.add('show');
+    startVideoExport();
+  });
+
+  document.getElementById('cutInsideBtn').addEventListener('click', () => applySelectionCut('cut-inside'));
+  document.getElementById('keepInsideBtn').addEventListener('click', () => applySelectionCut('keep-inside'));
+  document.getElementById('closePolyBtn').addEventListener('click', () => {
+    if (state.selection && state.selection.type === 'polygon' && state.selection.points.length >= 3) {
+      state.selection.closed = true;
+      renderOverlay();
+    }
+  });
+  document.getElementById('copySelBtn').addEventListener('click', () => copySelection());
+  document.getElementById('mirrorSelBtn').addEventListener('click', () => copySelection({ mirror: true }));
+  document.getElementById('cutSelBtn').addEventListener('click', () => copySelection({ cut: true }));
+  document.getElementById('flipHBtn').addEventListener('click', () => flipActiveLayer('flipX'));
+  document.getElementById('flipVBtn').addEventListener('click', () => flipActiveLayer('flipY'));
+  document.getElementById('mergeDownBtn').addEventListener('click', mergeActiveLayerDown);
+  document.getElementById('clearSelBtn').addEventListener('click', clearSelection);
+
+  document.getElementById('resetLayerBtn').addEventListener('click', () => {
+    const layer = getActiveLayer();
+    if (!layer) return;
+    if (layer.isFx) {
+      layer.x = 0; layer.y = 0; layer.scale = 1; layer.rotation = 0; layer.opacity = 1; layer.flipX = layer.flipY = false;
+      updateLayerTransformDOM(layer);
+      updateStatusAndInfo();
+      renderLayersModalList();
+      renderOverlay();
+      toast('Позиция и размер эффекта сброшены');
+      return;
+    }
+    if (layer.isGifAnimated || layer.isVideo) {
+      pushHistory(layer);
+      layer.maskCtx.globalCompositeOperation = 'source-over';
+      layer.maskCtx.fillStyle = '#ffffff';
+      layer.maskCtx.fillRect(0, 0, layer.width, layer.height);
+      layer.hasCustomMask = false;
+      if (layer.isVideo) layer.chromaEnabled = false;
+      if (layer.isGifAnimated) {
+        layer.frameCuts = null;
+        renderGifLayer(layer);
+      }
+      updateStatusAndInfo();
+      toast('Маска и хромакей сброшены');
+      return;
+    }
+    pushHistory(layer);
+    layer.ctx.clearRect(0, 0, layer.width, layer.height);
+    layer.ctx.drawImage(layer.origCanvas, 0, 0);
+    clearSelection();
+    renderLayersModalList();
+    toast('Активный слой сброшен');
+  });
+
+  // Transform & modal sliders
+  layerScaleRange.addEventListener('input', (e) => setLayerScale(getActiveLayer(), Number(e.target.value) / 100));
+  document.getElementById('scaleDownBtn').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerScale(l, l.scale - 0.1); });
+  document.getElementById('scaleUpBtn').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerScale(l, l.scale + 0.1); });
+  document.getElementById('layerRotRange').addEventListener('input', (e) => setLayerRotation(getActiveLayer(), Number(e.target.value)));
+  document.getElementById('rotLeftBtn').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerRotation(l, (l.rotation || 0) - 15); });
+  document.getElementById('rotRightBtn').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerRotation(l, (l.rotation || 0) + 15); });
+  document.getElementById('modalRotRange').addEventListener('input', (e) => setLayerRotation(getActiveLayer(), Number(e.target.value)));
+  document.getElementById('modalRotLeft').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerRotation(l, (l.rotation || 0) - 15); });
+  document.getElementById('modalRotRight').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerRotation(l, (l.rotation || 0) + 15); });
+  document.getElementById('modalRotReset').addEventListener('click', () => setLayerRotation(getActiveLayer(), 0));
+  document.getElementById('centerLayerBtn').addEventListener('click', () => centerLayer(getActiveLayer()));
+  document.getElementById('fitLayerBtn').addEventListener('click', () => fitLayerToStage(getActiveLayer(), 'contain'));
+
+  document.getElementById('modalScaleRange').addEventListener('input', (e) => setLayerScale(getActiveLayer(), Number(e.target.value) / 100));
+  document.getElementById('modalScaleDown').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerScale(l, l.scale - 0.1); });
+  document.getElementById('modalScaleUp').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerScale(l, l.scale + 0.1); });
+  document.getElementById('modalOpacityRange').addEventListener('input', (e) => {
+    const l = getActiveLayer(); if (!l) return;
+    l.opacity = Number(e.target.value) / 100;
+    updateLayerTransformDOM(l);
+    updateStatusAndInfo();
+  });
+
+  // Zoom controls
+  document.getElementById('zoomInBtn').addEventListener('click', () => { state.zoom = Math.min(6, state.zoom * 1.2); applyZoom(); });
+  document.getElementById('zoomOutBtn').addEventListener('click', () => { state.zoom = Math.max(0.15, state.zoom / 1.2); applyZoom(); });
+  document.getElementById('zoomFitBtn').addEventListener('click', fitToStage);
+
+  // Modals
+  document.getElementById('layersBtn').addEventListener('click', () => { renderLayersModalList(); updateStatusAndInfo(); layersModal.classList.add('show'); });
+  document.getElementById('closeLayersBtn').addEventListener('click', () => layersModal.classList.remove('show'));
+  layersModal.addEventListener('click', (e) => { if (e.target === layersModal) layersModal.classList.remove('show'); });
+
+  document.getElementById('settingsBtn').addEventListener('click', () => { updateStatusAndInfo(); settingsModal.classList.add('show'); });
+  document.getElementById('closeSettingsBtn').addEventListener('click', () => settingsModal.classList.remove('show'));
+  settingsModal.addEventListener('click', (e) => { if (e.target === settingsModal) settingsModal.classList.remove('show'); });
+
+  // Settings controls
+  document.getElementById('chromaToggle').addEventListener('change', (e) => {
+    const l = getActiveLayer(); if (!l || !l.isVideo) return;
+    l.chromaEnabled = e.target.checked;
+    updateStatusAndInfo();
+  });
+  document.getElementById('chromaColor').addEventListener('input', (e) => {
+    const l = getActiveLayer(); if (!l || !l.isVideo) return;
+    l.chromaColor = e.target.value;
+    l.chromaEnabled = true;
+    document.getElementById('chromaToggle').checked = true;
+    updateStatusAndInfo();
+  });
+  document.getElementById('wandTolRange').addEventListener('input', (e) => {
+    const val = Number(e.target.value);
+    state.wandTol = val;
+    document.getElementById('wandTolVal').textContent = String(val);
+    const l = getActiveLayer();
+    if (l && l.isVideo) l.chromaTol = val;
+  });
+  document.getElementById('brushSizeRange').addEventListener('input', (e) => {
+    state.brushSize = Number(e.target.value);
+    document.getElementById('brushSizeVal').textContent = `${state.brushSize} px`;
+  });
+  document.getElementById('featherRange').addEventListener('input', (e) => {
+    state.feather = Number(e.target.value);
+    document.getElementById('featherVal').textContent = `${state.feather} px`;
+  });
+  document.getElementById('autoConvertToggle').addEventListener('change', (e) => { state.autoConvert = e.target.checked; });
+  document.getElementById('customBgColor').addEventListener('input', (e) => {
+    state.customBgColor = e.target.value;
+    const yBtn = document.querySelector('.swatch-btn[data-bg="yellow"]');
+    if (yBtn) yBtn.style.background = e.target.value;
+    state.backdropMode = 'yellow';
+    document.querySelectorAll('.swatch-btn').forEach(b => b.classList.toggle('active', b.dataset.bg === 'yellow'));
+    applyBackdrop();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+    else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); }
+    else if (e.key === 'Escape') {
+      if (exportModal.classList.contains('show')) exportModal.classList.remove('show');
+      else if (layersModal.classList.contains('show')) layersModal.classList.remove('show');
+      else if (settingsModal.classList.contains('show')) settingsModal.classList.remove('show');
+      else clearSelection();
+    } else if (e.key === 'Enter' && state.selection && state.selection.type === 'polygon' && !state.selection.closed && state.selection.points.length >= 3) {
+      state.selection.closed = true;
+      renderOverlay();
+    }
+  });
+
+  // Debounced resize + orientationchange handler so mobile browsers finish reflowing before fitToStage
+  let refitTimers = [];
+  function scheduleRefit() {
+    // The on-screen keyboard must not resize the stage
+    if (document.activeElement && document.activeElement.classList.contains('num-input')) return;
+    refitTimers.forEach(t => clearTimeout(t));
+    refitTimers = [];
+    try { window.scrollTo(0, 0); } catch {}
+    requestAnimationFrame(() => {
+      fitToStage();
+      refitTimers.push(setTimeout(() => { try { window.scrollTo(0, 0); } catch {} fitToStage(); }, 160));
+      refitTimers.push(setTimeout(() => { try { window.scrollTo(0, 0); } catch {} fitToStage(); }, 380));
+    });
+  }
+  window.addEventListener('resize', scheduleRefit);
+  window.addEventListener('orientationchange', scheduleRefit);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', scheduleRefit);
+  }
+
+  function initDemo() {
+    state.stageW = Math.max(120, Math.round(stageWrap.clientWidth || window.innerWidth));
+    state.stageH = Math.max(100, Math.round(stageWrap.clientHeight || window.innerHeight));
+    const emptyLayer = createCanvasLayerObj({
+      name: 'Слой 1', w: state.stageW, h: state.stageH, mime: 'image/png', isPng: true,
+    });
+    state.layers = [emptyLayer];
+    state.activeLayerId = emptyLayer.id;
+    applyBackdrop();
+    syncStageLayersDOM();
+    updateStatusAndInfo();
+    fitToStage();
+    videoLoop();
+  }
+
+  initDemo();
+})();
+</script>
+</body>
+</html>
