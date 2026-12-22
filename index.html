@@ -855,6 +855,11 @@
       </div>
 
       <!-- Selection Action Bar -->
+      <div id="smartBar" class="selection-bar" style="bottom:60px;">
+        <button id="smartLassoBtn" class="text-btn"></button>
+        <span class="meta-text">Допуск <strong id="smartTolVal"></strong></span>
+        <input id="smartTolRange" type="range" min="0" max="150" style="width:110px;" title="Больше — лассо отбрасывает больше оттенков фона">
+      </div>
       <div id="selectionBar" class="selection-bar">
         <button id="cutInsideBtn" class="text-btn primary" title="Сделать выделенную область прозрачной">Удалить внутри</button>
         <button id="keepInsideBtn" class="text-btn" title="Удалить всё за пределами выделения">Оставить внутри</button>
@@ -1156,6 +1161,9 @@
   const convertPngBtn = document.getElementById('convertPngBtn');
   const layerCountBadge = document.getElementById('layerCountBadge');
   const selectionBar = document.getElementById('selectionBar');
+  const smartBar = document.getElementById('smartBar');
+  const smartLassoBtn = document.getElementById('smartLassoBtn');
+  const smartTolRange = document.getElementById('smartTolRange');
   const transformBar = document.getElementById('transformBar');
   const transformLayerName = document.getElementById('transformLayerName');
   const layerScaleRange = document.getElementById('layerScaleRange');
@@ -1418,6 +1426,82 @@
     };
   }
 
+  /**
+   * Finds the object inside a rough lasso outline: colors that dominate along the outline are
+   * background and are flooded inwards, whatever is left is the object.
+   */
+  function createObjectFinder(w, h, inside) {
+    const n = w * h, words = inside.length, border = [];
+    let insideCount = 0;
+    for (let p = 0; p < n; p++) {
+      if (!bitGet(inside, p)) continue;
+      insideCount++;
+      const x = p % w;
+      if (x === 0 || x === w - 1 || p < w || p >= n - w || !bitGet(inside, p - 1) || !bitGet(inside, p + 1)
+        || !bitGet(inside, p - w) || !bitGet(inside, p + w)) border.push(p);
+    }
+    const near = (d, i, c, tolSq) => {
+      const dr = d[i] - c[0], dg = d[i + 1] - c[1], db = d[i + 2] - c[2];
+      return dr * dr + dg * dg + db * db <= tolSq;
+    };
+    return {
+      // A color needs a noticeable share of the outline, so an object slightly crossed by it survives
+      backgroundColors(d, tol) {
+        const tolSq = tol * tol * 3, colors = [];
+        let rest = border.map(p => p * 4).filter(i => d[i + 3] >= 128);
+        const total = rest.length;
+        while (rest.length && colors.length < 6) {
+          const bins = new Map();
+          for (const i of rest) {
+            const key = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+            const bin = bins.get(key) || [0, 0, 0, 0];
+            bin[0] += d[i]; bin[1] += d[i + 1]; bin[2] += d[i + 2]; bin[3]++;
+            bins.set(key, bin);
+          }
+          let top = null;
+          for (const bin of bins.values()) if (!top || bin[3] > top[3]) top = bin;
+          const c = [top[0] / top[3], top[1] / top[3], top[2] / top[3]];
+          const left = rest.filter(i => !near(d, i, c, tolSq));
+          if (colors.length && rest.length - left.length < total * 0.1) break;
+          colors.push(c);
+          if (left.length === rest.length) break;
+          rest = left;
+        }
+        return colors;
+      },
+      objectBits(d, colors, tol) {
+        const tolSq = tol * tol * 3, rest = inside.slice(), stack = new Int32Array(insideCount);
+        for (const c of colors) {
+          const seen = new Uint32Array(words);
+          let top = 0;
+          const visit = (p) => {
+            if (!bitGet(inside, p) || bitGet(seen, p)) return;
+            const i = p * 4;
+            if (d[i + 3] >= 128 && !near(d, i, c, tolSq)) return;
+            seen[p >> 5] |= 1 << (p & 31);
+            stack[top++] = p;
+          };
+          for (const p of border) visit(p);
+          while (top) {
+            const p = stack[--top], x = p % w;
+            if (x > 0) visit(p - 1);
+            if (x < w - 1) visit(p + 1);
+            if (p >= w) visit(p - w);
+            if (p < n - w) visit(p + w);
+          }
+          for (let k = 0; k < words; k++) rest[k] &= ~seen[k];
+        }
+        for (let p = 0; p < n; p++) if (bitGet(rest, p) && d[p * 4 + 3] < 8) rest[p >> 5] &= ~(1 << (p & 31));
+        return rest;
+      },
+      isObject(bits) {
+        let count = 0;
+        for (let p = 0; p < n; p++) count += bitGet(bits, p);
+        return count >= insideCount * 0.005;
+      },
+    };
+  }
+
   /** Un-cuts a round brush segment in all frames at once. */
   function clearCutSegment(cuts, w, h, a, b, r) {
     const dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
@@ -1467,7 +1551,10 @@
       layer.nextAt += layer.frames[layer.frameIdx].delay;
       moved = true;
     }
-    if (moved) renderGifLayer(layer);
+    if (moved) {
+      renderGifLayer(layer);
+      if (currentSmart() && smart.layer === layer) { paintSmartHighlight(); renderOverlay(); }
+    }
   }
 
   function createCanvasLayerObj({ name, w, h, mime = 'image/png', isPng = true, isColor = false, color = '#facc15' }) {
@@ -2462,6 +2549,16 @@
       overlayCtx.restore();
     }
 
+    if (currentSmart()) {
+      const l = smart.layer;
+      overlayCtx.save();
+      overlayCtx.translate(l.x + (l.width * l.scale) / 2, l.y + (l.height * l.scale) / 2);
+      overlayCtx.rotate(((l.rotation || 0) * Math.PI) / 180);
+      overlayCtx.scale(l.flipX ? -l.scale : l.scale, l.flipY ? -l.scale : l.scale);
+      overlayCtx.drawImage(smartHighlight, -l.width / 2, -l.height / 2);
+      overlayCtx.restore();
+    }
+
     if (state.selection && traceSelectionPath(overlayCtx, state.selection)) {
       overlayCtx.save();
       if (state.selection.closed) {
@@ -2507,6 +2604,12 @@
       (state.selection.type === 'polygon' && state.selection.points.length >= 2) || state.selection.closed
     );
     selectionBar.classList.toggle('show', Boolean(hasReadySel));
+    smartBar.classList.toggle('show', Boolean(hasReadySel) && state.selection.type === 'lasso' && canFindObject(layer));
+    smartLassoBtn.textContent = smartLasso ? '🪄 Только объект' : '🪄 Вся область';
+    smartLassoBtn.style.color = smartLasso ? 'var(--info)' : '';
+    smartTolRange.disabled = !smartLasso;
+    smartTolRange.value = String(state.wandTol);
+    document.getElementById('smartTolVal').textContent = String(state.wandTol);
     closePolyBtn.style.display = (state.selection && state.selection.type === 'polygon' && !state.selection.closed && state.selection.points.length >= 3)
       ? 'inline-flex' : 'none';
   }
@@ -2535,7 +2638,105 @@
     return tmpMaskCanvas;
   }
 
-  function cutSelection(layer, sel, mode) {
+  // ---- Smart lasso: the object found inside the current outline ----
+  let smartLasso = true;
+  let smart = null; // { sel, layer, frames: [bitset per frame] }
+  let smartRun = 0;
+  let smartBusy = false;
+  const smartHighlight = document.createElement('canvas');
+  const canFindObject = (layer) => Boolean(layer) && (layer.isGifAnimated || layer.type === 'raster');
+  function currentSmart() {
+    return smart && smart.sel === state.selection && smart.layer === getActiveLayer() ? smart : null;
+  }
+
+  /** Frame pixels with every cutout applied. */
+  function visiblePixels(layer, frame) {
+    if (!layer.isGifAnimated) return layer.ctx.getImageData(0, 0, layer.width, layer.height);
+    const img = gifFrameImage(layer, frame);
+    if (layer.hasCustomMask) {
+      const m = layer.maskCtx.getImageData(0, 0, layer.width, layer.height).data;
+      for (let i = 3; i < m.length; i += 4) if (m[i] < 128) img.data[i] = 0;
+    }
+    return img;
+  }
+
+  /** Snaps the closed lasso to the object inside it; call again when the tolerance changes. */
+  async function findLassoObject() {
+    const run = ++smartRun;
+    smart = null;
+    smartBusy = false;
+    const sel = state.selection, layer = getActiveLayer();
+    renderOverlay();
+    if (!smartLasso || !sel || sel.type !== 'lasso' || !sel.closed || !canFindObject(layer)) return;
+    smartBusy = true;
+    try {
+      const { width: w, height: h } = layer, tol = state.wandTol, feather = state.feather;
+      state.feather = 0;
+      const area = renderSelectionMask(layer, sel).getContext('2d').getImageData(0, 0, w, h).data;
+      state.feather = feather;
+      const inside = new Uint32Array((w * h + 31) >> 5);
+      for (let p = 0; p < w * h; p++) if (area[p * 4 + 3] > 127) inside[p >> 5] |= 1 << (p & 31);
+      const finder = createObjectFinder(w, h, inside);
+      const shown = layer.isGifAnimated ? layer.frameIdx : 0;
+      const first = visiblePixels(layer, shown).data;
+      const colors = finder.backgroundColors(first, tol);
+      const current = finder.objectBits(first, colors, tol);
+      if (!finder.isObject(current)) { toast('Объект не отличается от фона — берётся вся область'); return; }
+      const frames = [];
+      let sliceStart = performance.now();
+      for (let f = 0; f < (layer.isGifAnimated ? layer.frames.length : 1); f++) {
+        if (performance.now() - sliceStart > 30) {
+          await new Promise(r => setTimeout(r, 0));
+          sliceStart = performance.now();
+          if (run !== smartRun) return;
+        }
+        frames.push(f === shown ? current : finder.objectBits(visiblePixels(layer, f).data, colors, tol));
+      }
+      smart = { sel, layer, frames };
+      paintSmartHighlight();
+    } finally {
+      if (run === smartRun) { smartBusy = false; renderOverlay(); }
+    }
+  }
+
+  function smartBits(found) {
+    return found.frames[found.layer.isGifAnimated ? found.layer.frameIdx : 0];
+  }
+
+  function paintSmartHighlight() {
+    const { width: w, height: h } = smart.layer, bits = smartBits(smart);
+    smartHighlight.width = w; smartHighlight.height = h;
+    const ctx = smartHighlight.getContext('2d'), img = ctx.createImageData(w, h), d = new Uint32Array(img.data.buffer);
+    for (let p = 0; p < d.length; p++) {
+      if (!bitGet(bits, p)) continue;
+      const x = p % w;
+      const edge = x === 0 || x === w - 1 || p < w || p >= d.length - w || !bitGet(bits, p - 1) || !bitGet(bits, p + 1)
+        || !bitGet(bits, p - w) || !bitGet(bits, p + w);
+      d[p] = edge ? 0xFFFFFFFF : 0x55F8BD38; // ABGR
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  const bitsInvert = (bits) => bits.map(v => ~v);
+
+  function cutObject(found, mode) {
+    const layer = found.layer;
+    const remove = found.frames.map(b => (mode === 'cut-inside' ? b : bitsInvert(b)));
+    if (layer.isGifAnimated) {
+      pushHistory(layer, false);
+      const before = layer.frameCuts;
+      layer.frameCuts = before ? remove.map((b, i) => bitsUnion(before[i], b)) : remove;
+      renderGifLayer(layer);
+      return;
+    }
+    pushHistory(layer);
+    const img = layer.ctx.getImageData(0, 0, layer.width, layer.height);
+    for (let p = 0; p < layer.width * layer.height; p++) if (bitGet(remove[0], p)) img.data[p * 4 + 3] = 0;
+    layer.ctx.putImageData(img, 0, 0);
+  }
+
+  function cutSelection(layer, sel, mode, found = null) {
+    if (found) { cutObject(found, mode); return; }
     pushHistory(layer);
     const mask = renderSelectionMask(layer, sel);
     const targetCtx = getEditableTargetCtx(layer);
@@ -2574,14 +2775,38 @@
       return;
     }
     if (state.selection.type === 'polygon' && state.selection.points.length < 3) { toast('Добавьте хотя бы 3 точки'); return; }
+    if (smartBusy) { toast('Ищу объект…'); return; }
+    const found = currentSmart();
     const sel = { ...state.selection, closed: true };
-    const mask = renderSelectionMask(layer, sel);
-    const box = opaqueBounds(mask);
+    let mask, box;
+    if (found) {
+      // One box covers the object in all frames
+      const all = found.frames.reduce(bitsUnion), w = layer.width;
+      let l = w, t = -1, r = -1, b = -1;
+      for (let p = 0; p < w * layer.height; p++) {
+        if (!bitGet(all, p)) continue;
+        const x = p % w, y = (p - x) / w;
+        if (x < l) l = x;
+        if (x > r) r = x;
+        if (t < 0) t = y;
+        b = y;
+      }
+      box = r < 0 ? null : { x: l, y: t, w: r - l + 1, h: b - t + 1 };
+    } else {
+      mask = renderSelectionMask(layer, sel);
+      box = opaqueBounds(mask);
+    }
     if (!box) { clearSelection(); toast('Выделение не попадает на слой'); return; }
 
     const work = document.createElement('canvas');
     work.width = box.w; work.height = box.h;
     const wctx = work.getContext('2d', { willReadFrequently: true });
+    const cropObject = (i) => {
+      const img = visiblePixels(layer, i), bits = found.frames[i];
+      for (let p = 0; p < layer.width * layer.height; p++) if (!bitGet(bits, p)) img.data[p * 4 + 3] = 0;
+      wctx.clearRect(0, 0, box.w, box.h);
+      wctx.putImageData(img, -box.x, -box.y);
+    };
     const crop = (paint) => {
       wctx.globalCompositeOperation = 'source-over';
       wctx.clearRect(0, 0, box.w, box.h);
@@ -2595,13 +2820,15 @@
     let piece;
     if (layer.isGifAnimated) {
       const frames = layer.frames.map((f, i) => {
-        crop(() => wctx.putImageData(gifFrameImage(layer, i), -box.x, -box.y));
+        if (found) cropObject(i);
+        else crop(() => wctx.putImageData(gifFrameImage(layer, i), -box.x, -box.y));
         return { data: wctx.getImageData(0, 0, box.w, box.h).data, delay: f.delay };
       });
       piece = createGifLayerObj({ name, frames, w: box.w, h: box.h, frameIdx: layer.frameIdx });
       piece.nextAt = layer.nextAt;
     } else {
-      crop(() => wctx.drawImage(layer.canvas, -box.x, -box.y));
+      if (found) cropObject(0);
+      else crop(() => wctx.drawImage(layer.canvas, -box.x, -box.y));
       piece = createCanvasLayerObj({ name, w: box.w, h: box.h });
       piece.ctx.drawImage(work, 0, 0);
       piece.origCtx.drawImage(work, 0, 0);
@@ -2617,7 +2844,7 @@
 
     if (cut) {
       if (!layer.isPng && !layer.isGifAnimated && !layer.isVideo) convertActiveToPng();
-      cutSelection(layer, sel, 'cut-inside');
+      cutSelection(layer, sel, 'cut-inside', found);
     }
     state.layers.splice(state.layers.indexOf(layer) + 1, 0, piece);
     state.activeLayerId = piece.id;
@@ -2692,7 +2919,8 @@
       state.selection.closed = true;
     }
 
-    cutSelection(layer, state.selection, mode);
+    if (smartBusy) { toast('Ищу объект…'); return; }
+    cutSelection(layer, state.selection, mode, currentSmart());
 
     clearSelection();
     renderLayersModalList();
@@ -3091,6 +3319,7 @@
       state.selection.closed = true;
       if (state.selection.type === 'lasso' && state.selection.points.length < 3) state.selection = null;
       renderOverlay();
+      findLassoObject();
     }
   }
 
@@ -3779,6 +4008,12 @@
       renderOverlay();
     }
   });
+  smartLassoBtn.addEventListener('click', () => { smartLasso = !smartLasso; findLassoObject(); });
+  smartTolRange.addEventListener('input', () => {
+    state.wandTol = Number(smartTolRange.value);
+    document.getElementById('smartTolVal').textContent = smartTolRange.value;
+  });
+  smartTolRange.addEventListener('change', () => { updateStatusAndInfo(); findLassoObject(); });
   document.getElementById('copySelBtn').addEventListener('click', () => copySelection());
   document.getElementById('mirrorSelBtn').addEventListener('click', () => copySelection({ mirror: true }));
   document.getElementById('cutSelBtn').addEventListener('click', () => copySelection({ cut: true }));
