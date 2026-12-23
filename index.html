@@ -263,6 +263,48 @@
     z-index: 6;
   }
 
+  /* Touch screens: the rail hides behind the edge and lies over the stage */
+  .rail-tab { display: none; }
+  .rail-auto .workspace { position: relative; }
+  .rail-auto .tool-rail {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 30;
+    transition: transform 0.18s ease;
+    touch-action: pan-y;
+  }
+  .rail-auto .tool-rail.closed { transform: translateX(-105%); visibility: hidden; transition: transform 0.18s ease, visibility 0s 0.18s; }
+  .rail-auto .tool-rail.closed + .rail-tab {
+    display: flex;
+    align-items: center;
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 26px;
+    height: 200px;
+    padding: 0;
+    border: 0;
+    background: none;
+    z-index: 29;
+    touch-action: none;
+  }
+  .rail-tab span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 62px;
+    border: 1px solid var(--border);
+    border-left: 0;
+    border-radius: 0 10px 10px 0;
+    background: rgba(14, 14, 14, 0.9);
+    color: var(--text);
+  }
+  .rail-tab svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
   .rail-sep {
     width: 24px;
     height: 1px;
@@ -872,6 +914,7 @@
       </button>
       <button id="helpBtn" class="icon-btn" title="Что делает каждая кнопка" style="color:var(--info);font-size:17px;font-weight:700;">?</button>
     </nav>
+    <button id="railTab" class="rail-tab" title="Показать инструменты" aria-label="Показать инструменты"><span></span></button>
 
     <!-- Canvas Stage -->
     <main id="stageWrap" class="stage-wrap">
@@ -3984,14 +4027,41 @@
     if (file) loadFileAsLayer(file, 'top');
   });
 
+  // Tool rail: on touch screens it hides after a choice or a touch on the stage
+  const toolRail = document.querySelector('.tool-rail');
+  const railTab = document.getElementById('railTab');
+  if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('rail-auto');
+  const setRailOpen = (open) => toolRail.classList.toggle('closed', !open && document.body.classList.contains('rail-auto'));
+  function onSwipe(el, action) {
+    let from = null;
+    el.addEventListener('pointerdown', (e) => { from = e.clientX; });
+    el.addEventListener('pointermove', (e) => {
+      if (from === null || Math.abs(e.clientX - from) < 10) return;
+      const dir = e.clientX - from;
+      from = null;
+      action(dir);
+    });
+    ['pointerup', 'pointercancel'].forEach(t => el.addEventListener(t, () => { from = null; }));
+  }
+  onSwipe(railTab, (dir) => { if (dir > 0) setRailOpen(true); });
+  onSwipe(toolRail, (dir) => { if (dir < 0) setRailOpen(false); });
+  railTab.addEventListener('click', () => setRailOpen(true));
+  toolRail.addEventListener('click', (e) => { if (e.target.closest('button')) setRailOpen(false); });
+  interactionLayer.addEventListener('pointerdown', () => setRailOpen(false));
+
   // Tools
   document.querySelectorAll('[data-tool]').forEach(btn => {
     btn.addEventListener('click', () => setTool(btn.dataset.tool));
   });
+  function showRailIcon() {
+    railTab.firstElementChild.innerHTML = document.querySelector(`[data-tool="${state.tool}"]`).innerHTML;
+  }
+  showRailIcon();
   function setTool(tool) {
     finishStroke();
     if (tool === 'pick' && state.tool !== 'pick') pickReturnTool = DRAW_TOOLS.includes(state.tool) ? state.tool : 'draw';
     state.tool = tool;
+    showRailIcon();
     if (DRAW_TOOLS.includes(tool)) {
       state.selection = null;
       updateDrawBar();
@@ -4762,6 +4832,11 @@
    [
     "Инструменты слева",
     [
+     [
+      "",
+      "Панель инструментов",
+      "Панель сама уезжает после выбора инструмента. Вернуть: проведи от левого края посередине экрана или тапни по язычку."
+     ],
      [
       "[data-tool=\"move\"]",
       "Сдвиг и размер",
