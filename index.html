@@ -431,6 +431,15 @@
     display: flex;
   }
 
+  .player { display: none; position: fixed; inset: 0; z-index: 45; flex-direction: column; background: #000; }
+  .player.show { display: flex; }
+  .player-top { display: flex; align-items: center; gap: 6px; padding: 8px; }
+  .player-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .player-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .player-stage video { width: 100%; height: 100%; object-fit: contain; }
+  .player-stage video[hidden] { display: none; }
+  .player-top input { flex: 1; min-width: 0; background: transparent; color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 16px; }
+
   .draw-bar {
     display: none;
     position: absolute;
@@ -873,6 +882,9 @@
       <button class="icon-btn" data-tool="move" title="Сдвиг и размер слоя (перетаскивание / масштаб)">
         <svg viewBox="0 0 24 24"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
       </button>
+      <button id="playerBtn" class="icon-btn" title="Смотреть видео">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+      </button>
       <div class="rail-sep"></div>
       <button class="icon-btn active" data-tool="lasso" title="Лассо (вырезает в PNG, GIF и видео)">
         <svg viewBox="0 0 24 24"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1"/><path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
@@ -1031,6 +1043,25 @@
       <button id="footerVideoBtn" class="text-btn" style="padding:3px 7px;min-height:26px;font-size:11px;" title="Скачать видео (MP4/WebM)">Видео</button>
     </div>
   </footer>
+</div>
+
+<!-- Video player -->
+<div id="player" class="player" role="dialog" aria-modal="true" aria-label="Плеер">
+  <div class="player-top">
+    <button id="playerClose" class="text-btn">← Назад</button>
+    <span id="playerName" class="player-name">Плеер</span>
+    <button id="playerFileBtn" class="text-btn">Файл</button>
+    <button id="playerSave" class="text-btn primary" disabled>Сохранить</button>
+  </div>
+  <div class="player-stage">
+    <p id="playerHint" class="meta-text">Открой видео с телефона или по ссылке</p>
+    <video id="playerVideo" controls playsinline hidden></video>
+  </div>
+  <form id="playerForm" class="player-top" novalidate>
+    <input id="playerLink" type="url" inputmode="url" autocomplete="off" placeholder="Ссылка на видео" aria-label="Ссылка на видео">
+    <button class="text-btn" type="submit">Смотреть</button>
+  </form>
+  <input id="playerFile" type="file" accept="video/*" hidden>
 </div>
 
 <!-- Text Modal -->
@@ -2544,6 +2575,140 @@
       return false;
     }
   }
+
+  // ---- Video player ----
+  const player = document.getElementById('player');
+  const playerVideo = document.getElementById('playerVideo');
+  const playerSave = document.getElementById('playerSave');
+  let watching = null; // { name, file } or { name, url }
+  let savingVideo = null;
+
+  function playVideo(src, item) {
+    return new Promise((resolve) => {
+      const done = (ok) => {
+        playerVideo.removeEventListener('loadedmetadata', good);
+        playerVideo.removeEventListener('error', bad);
+        resolve(ok);
+      };
+      const good = () => {
+        watching = item;
+        document.getElementById('playerName').textContent = item.name;
+        document.getElementById('playerHint').hidden = true;
+        playerVideo.hidden = false;
+        playerSave.disabled = false;
+        done(true);
+      };
+      const bad = () => done(false);
+      playerVideo.addEventListener('loadedmetadata', good);
+      playerVideo.addEventListener('error', bad);
+      if (playerVideo.src.startsWith('blob:')) URL.revokeObjectURL(playerVideo.src);
+      playerVideo.src = src;
+      playerVideo.play().catch(() => {});
+    });
+  }
+
+  function stopWatching() {
+    playerVideo.pause();
+    playerVideo.hidden = true;
+    playerSave.disabled = true;
+    watching = null;
+    document.getElementById('playerName').textContent = 'Плеер';
+    document.getElementById('playerHint').hidden = false;
+  }
+
+  const videoName = (url) => {
+    try { return decodeURIComponent(new URL(url).pathname.split('/').pop()) || 'video.mp4'; } catch { return 'video.mp4'; }
+  };
+
+  /** Videos inside a page. Works only for sites that let other pages read them. */
+  async function videosOnPage(url) {
+    try {
+      const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!res.ok || !/html/.test(res.headers.get('content-type') || '')) return [];
+      const page = new DOMParser().parseFromString(await res.text(), 'text/html');
+      const links = [...page.querySelectorAll('video[src], source[src]')].map(e => e.getAttribute('src'))
+        .concat([...page.querySelectorAll('meta[property^="og:video"], meta[name="twitter:player:stream"]')].map(e => e.content));
+      return [...new Set(links.filter(Boolean).map(l => new URL(l, res.url).href))].filter(l => /^https?:/.test(l)).slice(0, 5);
+    } catch { return []; }
+  }
+
+  async function watchLink(link) {
+    let url;
+    try {
+      if (/\s/.test(link)) throw 0;
+      url = new URL(/^[a-z]+:/i.test(link) ? link : `https://${link}`);
+      if (url.protocol === 'http:') url.protocol = 'https:';
+      if (url.protocol !== 'https:') throw 0;
+    } catch { toast('Это не похоже на ссылку'); return; }
+    toast('Открываю…');
+    if (await playVideo(url.href, { name: videoName(url.href), url: url.href })) return;
+    for (const found of await videosOnPage(url)) {
+      if (await playVideo(found, { name: videoName(found), url: found })) return;
+    }
+    stopWatching();
+    toast('Видео по этой ссылке не открылось. Нужна прямая ссылка на файл');
+  }
+
+  async function saveWatched() {
+    if (savingVideo) { savingVideo.abort(); return; }
+    const item = watching;
+    if (!item) return;
+    const name = /\.\w{2,4}$/.test(item.name) ? item.name : `${item.name}.mp4`;
+    if (item.file) { downloadBlob(item.file, name); toast('Видео сохранено в загрузки'); return; }
+    savingVideo = new AbortController();
+    playerSave.textContent = 'Стоп';
+    try {
+      const res = await fetch(item.url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: savingVideo.signal });
+      if (!res.ok) throw new Error('status');
+      const total = Number(res.headers.get('content-length')) || 0;
+      const reader = res.body.getReader(), parts = [];
+      let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(value);
+        got += value.length;
+        if (total) playerSave.textContent = `Стоп ${Math.min(100, Math.round(got / total * 100))}%`;
+      }
+      downloadBlob(new Blob(parts, { type: res.headers.get('content-type') || 'video/mp4' }), name);
+      toast('Видео сохранено в загрузки');
+    } catch (e) {
+      if (e.name !== 'AbortError') {
+        // The site forbids reading the file: the browser can still open it with its own download button
+        window.open(item.url, '_blank', 'noopener');
+        toast('Сайт не даёт сохранить сразу. Видео открыто отдельно: ⋮ → «Скачать»');
+      }
+    } finally {
+      savingVideo = null;
+      playerSave.textContent = 'Сохранить';
+    }
+  }
+
+  function closePlayer() {
+    playerVideo.pause();
+    player.classList.remove('show');
+  }
+
+  document.getElementById('playerBtn').addEventListener('click', () => player.classList.add('show'));
+  document.getElementById('playerClose').addEventListener('click', closePlayer);
+  playerSave.addEventListener('click', saveWatched);
+  document.getElementById('playerFileBtn').addEventListener('click', () => document.getElementById('playerFile').click());
+  document.getElementById('playerFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!await playVideo(URL.createObjectURL(file), { name: file.name, file })) {
+      stopWatching();
+      toast('Браузер не умеет играть этот формат');
+    }
+  });
+  document.getElementById('playerForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = document.getElementById('playerLink');
+    if (!input.value.trim()) return;
+    input.blur();
+    watchLink(input.value.trim());
+  });
 
   // Load image / GIF / Video file
   async function loadFileAsLayer(file, position = 'top') {
@@ -4842,6 +5007,11 @@
       "Панель сама уезжает после выбора инструмента. Вернуть: проведи от левого края посередине экрана или тапни по язычку."
      ],
      [
+      "#playerBtn",
+      "Смотреть видео",
+      "Плеер: видео с телефона или по ссылке, со звуком. «Сохранить» скачивает его целиком."
+     ],
+     [
       "[data-tool=\"move\"]",
       "Сдвиг и размер",
       "Один палец двигает слой, два меняют размер и поворот."
@@ -5108,6 +5278,7 @@
     else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); }
     else if (e.key === 'Escape') {
       if (exportModal.classList.contains('show')) exportModal.classList.remove('show');
+      else if (player.classList.contains('show')) closePlayer();
       else if (textModal.classList.contains('show')) textModal.classList.remove('show');
       else if (layersModal.classList.contains('show')) layersModal.classList.remove('show');
       else if (helpModal.classList.contains('show')) helpModal.classList.remove('show');
