@@ -908,6 +908,9 @@
       <button class="icon-btn" data-tool="shape" title="Линии и фигуры">
         <svg viewBox="0 0 24 24"><rect x="3" y="3" width="10" height="10" rx="1"/><circle cx="16" cy="16" r="5"/></svg>
       </button>
+      <button class="icon-btn" data-tool="gradient" title="Градиент">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18"/><path d="M12 3v18" stroke-dasharray="3 2"/><path d="M17 3v18" stroke-dasharray="1 3"/></svg>
+      </button>
       <button class="icon-btn" data-tool="fill" title="Заливка цветом">
         <svg viewBox="0 0 24 24"><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/></svg>
       </button>
@@ -918,6 +921,12 @@
         <svg viewBox="0 0 24 24"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>
       </button>
       <div class="rail-sep"></div>
+      <button class="icon-btn" data-tool="retouch" title="Ретушь">
+        <svg viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
+      </button>
+      <button class="icon-btn" data-tool="adjust" title="Правка: фильтры, свет, цвет, обводка">
+        <svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      </button>
       <button class="icon-btn" data-tool="eraser" title="Ластик (стирает в PNG, GIF и видео)">
         <svg viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
       </button>
@@ -991,7 +1000,34 @@
         <div id="drawSliders" class="draw-row">
           <label id="drawSizeBox" class="draw-slider">Размер <input id="drawSize" type="range" min="1" max="120" value="10"><strong id="drawSizeVal">10</strong></label>
           <label id="drawOpacityBox" class="draw-slider">Плотность <input id="drawOpacity" type="range" min="5" max="100" value="100"><strong id="drawOpacityVal">100%</strong></label>
+          <label id="drawSmoothBox" class="draw-slider">Плавность <input id="drawSmooth" type="range" min="0" max="100" value="25"><strong id="drawSmoothVal">25%</strong></label>
           <label id="drawTolBox" class="draw-slider">Допуск <input id="drawTol" type="range" min="0" max="150" value="42"><strong id="drawTolVal">42</strong></label>
+        </div>
+      </div>
+
+      <!-- Retouch Bar -->
+      <div id="retouchBar" class="draw-bar">
+        <div id="retouchKinds" class="draw-row"></div>
+        <div id="retouchSource" class="draw-row"></div>
+        <div class="draw-row">
+          <label class="draw-slider">Размер <input id="retouchSize" type="range" min="4" max="200"><strong id="retouchSizeVal"></strong></label>
+          <label class="draw-slider">Сила <input id="retouchStrength" type="range" min="5" max="100"><strong id="retouchStrengthVal"></strong></label>
+          <label class="draw-slider">Мягкость <input id="retouchSoft" type="range" min="0" max="100"><strong id="retouchSoftVal"></strong></label>
+        </div>
+      </div>
+
+      <!-- Adjust Bar -->
+      <div id="adjustBar" class="draw-bar">
+        <div id="adjustFilters" class="draw-row"></div>
+        <div id="adjustParams" class="draw-row"></div>
+        <div class="draw-row">
+          <label class="draw-slider" style="flex:1;"><input id="adjustRange" type="range" style="flex:1;width:auto;min-width:180px;" aria-label="Значение"><strong id="adjustVal"></strong></label>
+          <input id="adjustColor" type="color" title="Цвет обводки" aria-label="Цвет обводки">
+        </div>
+        <div class="draw-row">
+          <button id="adjustCancel" class="text-btn">Отмена</button>
+          <button id="adjustDone" class="text-btn primary">Готово</button>
+          <span id="adjustScope" class="meta-text"></span>
         </div>
       </div>
 
@@ -1069,6 +1105,7 @@
   <div class="modal">
     <div class="modal-head"><h2 id="textTitle" class="modal-title">Текст</h2></div>
     <textarea id="textInput" rows="3" placeholder="Напиши что-нибудь" aria-label="Текст" style="width:100%;box-sizing:border-box;background:transparent;color:inherit;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font:inherit;font-size:16px;resize:vertical;"></textarea>
+    <div id="textFonts" class="draw-row" style="flex-wrap:wrap;"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;">
       <button id="textCancelBtn" class="text-btn">Отмена</button>
       <button id="textOkBtn" class="text-btn primary">Добавить</button>
@@ -1132,6 +1169,8 @@
         <strong id="modalOpacityVal">100%</strong>
       </div>
       <input id="modalOpacityRange" type="range" min="5" max="100" value="100">
+      <div class="setting-label"><span>Режим наложения</span></div>
+      <div id="blendModes" class="draw-row" style="flex-wrap:wrap;"></div>
     </div>
   </div>
 </div>
@@ -1368,7 +1407,7 @@
     customBgColor: '#facc15',
     panX: 0,
     panY: 0,
-    draw: { color: '#ef4444', size: 10, opacity: 1, kind: 'pen', shape: 'line', filled: false },
+    draw: { color: '#ef4444', size: 10, opacity: 1, kind: 'pen', shape: 'line', filled: false, dashed: false, even: false, mirror: false, smoothing: 0.25, color2: '#2563eb', radial: false, fadeOut: false },
     brushSize: 28,
     wandTol: 42,
     feather: 1,
@@ -2090,6 +2129,7 @@
       layer.el.style.width = `${layer.width}px`;
       layer.el.style.height = `${layer.height}px`;
       layer.el.style.opacity = String(layer.opacity);
+      layer.el.style.mixBlendMode = layer.blend || 'normal';
       layer.el.style.transform = getLayerTransformCss(layer);
       stageLayers.appendChild(layer.el);
     });
@@ -2101,6 +2141,7 @@
     layer.el.style.width = `${layer.width}px`;
     layer.el.style.height = `${layer.height}px`;
     layer.el.style.opacity = String(layer.opacity);
+    layer.el.style.mixBlendMode = layer.blend || 'normal';
     layer.el.style.display = layer.visible ? 'block' : 'none';
     layer.el.style.transform = getLayerTransformCss(layer);
   }
@@ -2237,6 +2278,7 @@
     document.getElementById('modalScaleRange').value = String(Math.min(300, Math.max(10, scalePct)));
     document.getElementById('modalScaleVal').textContent = `${scalePct}%`;
     document.getElementById('modalOpacityRange').value = String(opPct);
+    updateBlendModes();
     document.getElementById('modalOpacityVal').textContent = `${opPct}%`;
 
     document.getElementById('chromaToggle').checked = Boolean(layer.chromaEnabled);
@@ -2340,6 +2382,7 @@
   }
 
   function selectLayer(id) {
+    settle();
     state.activeLayerId = id;
     clearSelection();
     updateStatusAndInfo();
@@ -2360,6 +2403,7 @@
   }
 
   function deleteLayer(id) {
+    settle();
     finishStroke();
     if (state.layers.length <= 1) return;
     const idx = state.layers.findIndex(l => l.id === id);
@@ -2477,7 +2521,7 @@
   }
 
   function undo() {
-    finishStroke();
+    settle();
     const layer = getActiveLayer();
     if (!layer || !layer.undoStack.length) return;
     stepHistory(layer, layer.undoStack, layer.redoStack);
@@ -2487,7 +2531,7 @@
   }
 
   function redo() {
-    finishStroke();
+    settle();
     const layer = getActiveLayer();
     if (!layer || !layer.redoStack.length) return;
     stepHistory(layer, layer.redoStack, layer.undoStack);
@@ -2498,6 +2542,7 @@
 
   // Convert active layer to static PNG frame
   function convertActiveToPng() {
+    settle();
     const layer = getActiveLayer();
     if (!layer) return;
     if (layer.isPng) { toast('Слой уже в формате PNG'); return; }
@@ -2770,6 +2815,7 @@
 
   // Load image / GIF / Video file
   async function loadFileAsLayer(file, position = 'top') {
+    settle();
     if (!file) return;
     const fmt = await detectMediaFormat(file);
 
@@ -2968,7 +3014,7 @@
       overlayCtx.restore();
     }
 
-    if (currentSmart()) {
+    if (currentSmart() && state.tool !== 'adjust') {
       const l = smart.layer;
       overlayCtx.save();
       overlayCtx.translate(l.x + (l.width * l.scale) / 2, l.y + (l.height * l.scale) / 2);
@@ -3009,12 +3055,35 @@
       }
     }
 
+    const guide = (path, alpha = 1) => {
+      overlayCtx.save();
+      overlayCtx.globalAlpha = alpha;
+      overlayCtx.strokeStyle = '#38bdf8';
+      overlayCtx.lineWidth = Math.max(1, 1.6 * invZoom);
+      overlayCtx.beginPath();
+      path();
+      overlayCtx.stroke();
+      overlayCtx.restore();
+    };
+    if (state.draw.mirror && (state.tool === 'draw' || state.tool === 'shape')) {
+      guide(() => { overlayCtx.moveTo(state.stageW / 2, 0); overlayCtx.lineTo(state.stageW / 2, state.stageH); }, 0.6);
+    }
+    const stamp = state.tool === 'retouch' && stampSource();
+    if (stamp) {
+      const q = 9 * invZoom;
+      guide(() => {
+        overlayCtx.arc(stamp.x, stamp.y, q, 0, Math.PI * 2);
+        overlayCtx.moveTo(stamp.x - q * 1.8, stamp.y); overlayCtx.lineTo(stamp.x + q * 1.8, stamp.y);
+        overlayCtx.moveTo(stamp.x, stamp.y - q * 1.8); overlayCtx.lineTo(stamp.x, stamp.y + q * 1.8);
+      });
+    }
+
     if (hasBrushCursor() && state.hoverPt) {
       overlayCtx.save();
       overlayCtx.beginPath();
-      overlayCtx.arc(state.hoverPt.x, state.hoverPt.y, (state.tool === 'draw' ? state.draw.size : state.brushSize) / 2, 0, Math.PI * 2);
+      overlayCtx.arc(state.hoverPt.x, state.hoverPt.y, (state.tool === 'draw' ? state.draw.size : state.tool === 'retouch' ? retouchSet.size : state.brushSize) / 2, 0, Math.PI * 2);
       overlayCtx.lineWidth = Math.max(1, 1.5 * invZoom);
-      overlayCtx.strokeStyle = state.tool === 'eraser' ? '#facc15' : state.tool === 'draw' ? '#38bdf8' : '#22c55e';
+      overlayCtx.strokeStyle = state.tool === 'eraser' ? '#facc15' : state.tool === 'draw' || state.tool === 'retouch' ? '#38bdf8' : '#22c55e';
       overlayCtx.stroke();
       overlayCtx.restore();
     }
@@ -3022,9 +3091,12 @@
     const hasReadySel = state.selection && (
       (state.selection.type === 'polygon' && state.selection.points.length >= 2) || state.selection.closed
     );
-    selectionBar.classList.toggle('show', Boolean(hasReadySel));
+    retouchBar.classList.toggle('show', state.tool === 'retouch');
+    adjustBar.classList.toggle('show', state.tool === 'adjust');
+    const choosing = Boolean(hasReadySel) && state.tool !== 'adjust';
+    selectionBar.classList.toggle('show', choosing);
     drawBar.classList.toggle('show', DRAW_TOOLS.includes(state.tool));
-    smartBar.classList.toggle('show', Boolean(hasReadySel) && state.selection.type === 'lasso' && canFindObject(layer));
+    smartBar.classList.toggle('show', choosing && state.selection.type === 'lasso' && canFindObject(layer));
     smartLassoBtn.textContent = smartLasso ? '🪄 Только объект' : '🪄 Вся область';
     smartLassoBtn.style.color = smartLasso ? 'var(--info)' : '';
     smartTolRange.disabled = !smartLasso;
@@ -3035,6 +3107,7 @@
   }
 
   function clearSelection() {
+    settle();
     state.selection = null;
     state.isDrawing = false;
     renderOverlay();
@@ -3187,6 +3260,7 @@
 
   /** Turns the selected area into a new layer above the source; a piece of a GIF stays animated. */
   function copySelection({ cut = false, mirror = false } = {}) {
+    settle();
     const layer = getActiveLayer();
     if (!layer || !state.selection) return;
     if (layer.isFx) {
@@ -3287,6 +3361,7 @@
   function drawLayerTo(ctx, layer) {
     ctx.save();
     ctx.globalAlpha = layer.opacity;
+    ctx.globalCompositeOperation = layer.blend && layer.blend !== 'normal' ? layer.blend : 'source-over';
     ctx.translate(layer.x + (layer.width * layer.scale) / 2, layer.y + (layer.height * layer.scale) / 2);
     ctx.rotate(((layer.rotation || 0) * Math.PI) / 180);
     ctx.scale(layer.flipX ? -layer.scale : layer.scale, layer.flipY ? -layer.scale : layer.scale);
@@ -3296,6 +3371,7 @@
 
   /** Bakes the active layer into the one right below it. */
   function mergeActiveLayerDown() {
+    settle();
     const top = getActiveLayer();
     if (!top) return;
     const lower = state.layers[state.layers.indexOf(top) - 1];
@@ -3324,6 +3400,7 @@
 
   // Apply Cut Inside / Keep Inside on PNG, GIF (live mask!), and Video (live mask!)
   function applySelectionCut(mode) {
+    settle();
     const layer = getActiveLayer();
     if (!layer || !state.selection) return;
     if (layer.isFx) {
@@ -3527,9 +3604,9 @@
   // ---- Drawing ----
   // Everything is drawn on separate transparent layers, so photos, GIF and video stay untouched.
 
-  const DRAW_TOOLS = ['draw', 'shape', 'fill', 'text', 'pick'];
-  const DRAW_KINDS = [['pen', 'Карандаш'], ['brush', 'Мягкая кисть'], ['marker', 'Маркер'], ['spray', 'Спрей']];
-  const DRAW_SHAPES = [['line', 'Линия'], ['arrow', 'Стрелка'], ['rect', 'Прямоугольник'], ['ellipse', 'Овал']];
+  const DRAW_TOOLS = ['draw', 'shape', 'gradient', 'fill', 'text', 'pick'];
+  const DRAW_KINDS = [['pen', 'Карандаш'], ['brush', 'Мягкая кисть'], ['marker', 'Маркер'], ['nib', 'Перо'], ['chalk', 'Мел'], ['spray', 'Спрей'], ['neon', 'Неон']];
+  const DRAW_SHAPES = [['line', 'Линия'], ['arrow', 'Стрелка'], ['rect', 'Прямоугольник'], ['round', 'Скруглённый'], ['ellipse', 'Овал'], ['triangle', 'Треугольник'], ['star', 'Звезда'], ['heart', 'Сердце']];
   const DRAW_COLORS = ['#000000', '#ffffff', '#ef4444', '#f97316', '#facc15', '#22c55e', '#38bdf8', '#2563eb', '#a855f7', '#ec4899', '#8b5a2b'];
   const drawBar = document.getElementById('drawBar');
   const drawModes = document.getElementById('drawModes');
@@ -3538,7 +3615,8 @@
   let pickReturnTool = 'draw';
   let stroke = null;
 
-  const hasBrushCursor = () => ['eraser', 'restore', 'draw'].includes(state.tool);
+  const closedShape = () => !['line', 'arrow'].includes(state.draw.shape);
+  const hasBrushCursor = () => ['eraser', 'restore', 'draw', 'retouch'].includes(state.tool);
 
   function setDrawColor(color) {
     state.draw.color = color;
@@ -3553,16 +3631,31 @@
       const b = document.createElement('button');
       b.className = 'text-btn' + (on ? ' on' : '');
       b.textContent = label;
-      b.addEventListener('click', () => { action(); updateDrawBar(); });
+      b.addEventListener('click', () => { action(); updateDrawBar(); renderOverlay(); });
       drawModes.appendChild(b);
     };
     chips.forEach(([id, label]) => chip(label, (tool === 'draw' ? d.kind : d.shape) === id,
       () => { if (tool === 'draw') d.kind = id; else d.shape = id; }));
-    if (tool === 'shape' && (d.shape === 'rect' || d.shape === 'ellipse')) {
-      chip('Закрасить', d.filled, () => { d.filled = !d.filled; });
+    const flag = (label, key) => chip(label, d[key], () => { d[key] = !d[key]; });
+    if (tool === 'shape') {
+      if (closedShape()) flag('Закрасить', 'filled');
+      flag('Пунктир', 'dashed');
+      flag('Ровно', 'even');
+    }
+    if (tool === 'draw' || tool === 'shape') flag('Симметрия', 'mirror');
+    if (tool === 'gradient') {
+      chip('Линейный', !d.radial, () => { d.radial = false; });
+      chip('Круговой', d.radial, () => { d.radial = true; });
+      flag('В прозрачный', 'fadeOut');
+      if (!d.fadeOut) {
+        chip('Поменять', false, () => { [d.color, d.color2] = [d.color2, d.color]; });
+        const pair = document.createElement('span');
+        pair.style.cssText = `flex:none;width:70px;height:24px;border-radius:8px;border:1px solid var(--border);background:linear-gradient(90deg, ${d.color}, ${d.color2})`;
+        drawModes.appendChild(pair);
+      }
     }
     if (tool === 'draw') chip('+ Слой', false, () => { addDrawingLayer(); toast('Новый слой для рисования'); });
-    if (!chips.length) {
+    if (!chips.length && tool !== 'gradient') {
       const hint = document.createElement('span');
       hint.className = 'meta-text';
       hint.textContent = { fill: 'Тапни по области, которую закрасить', text: 'Тапни туда, где нужен текст', pick: 'Тапни по цвету на картинке' }[tool] || '';
@@ -3586,14 +3679,19 @@
     document.getElementById('drawTolVal').textContent = String(state.wandTol);
     const lines = tool === 'draw' || tool === 'shape';
     document.getElementById('drawSizeBox').style.display = lines ? '' : 'none';
-    document.getElementById('drawOpacityBox').style.display = lines || tool === 'fill' ? '' : 'none';
+    document.getElementById('drawSmooth').value = String(Math.round(d.smoothing * 100));
+    document.getElementById('drawSmoothVal').textContent = `${Math.round(d.smoothing * 100)}%`;
+    document.getElementById('drawSmoothBox').style.display = tool === 'draw' ? '' : 'none';
+    const paints = lines || tool === 'fill' || tool === 'gradient';
+    document.getElementById('drawOpacityBox').style.display = paints ? '' : 'none';
     document.getElementById('drawTolBox').style.display = tool === 'fill' ? '' : 'none';
-    document.getElementById('drawSliders').style.display = lines || tool === 'fill' ? '' : 'none';
+    document.getElementById('drawSliders').style.display = paints ? '' : 'none';
   }
 
   document.getElementById('drawColor').addEventListener('input', (e) => setDrawColor(e.target.value));
   document.getElementById('drawSize').addEventListener('input', (e) => { state.draw.size = Number(e.target.value); updateDrawBar(); });
   document.getElementById('drawOpacity').addEventListener('input', (e) => { state.draw.opacity = Number(e.target.value) / 100; updateDrawBar(); });
+  document.getElementById('drawSmooth').addEventListener('input', (e) => { state.draw.smoothing = Number(e.target.value) / 100; updateDrawBar(); });
   document.getElementById('drawTol').addEventListener('input', (e) => {
     state.wandTol = Number(e.target.value);
     updateDrawBar();
@@ -3601,6 +3699,7 @@
   });
 
   function addDrawingLayer() {
+    settle();
     const n = state.layers.filter(l => l.name.startsWith('Рисунок ')).length + 1;
     const layer = createCanvasLayerObj({ name: `Рисунок ${n}`, w: Math.round(state.stageW * DRAW_DENSITY), h: Math.round(state.stageH * DRAW_DENSITY) });
     layer.scale = 1 / DRAW_DENSITY;
@@ -3674,23 +3773,52 @@
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.lineWidth = d.size;
     ctx.strokeStyle = ctx.fillStyle = d.color;
-    const kind = state.tool === 'shape' ? 'shape' : d.kind;
+    const kind = state.tool === 'draw' ? d.kind : state.tool;
+    if (kind === 'shape' && d.dashed) ctx.setLineDash([d.size * 1.6 + 6, d.size * 1.8 + 8]);
+    const glow = kind === 'neon' ? copyCanvas(buffer) : null;
+    let core = null;
+    if (glow) {
+      core = glow.getContext('2d');
+      core.setTransform(...stageToLayerTransform(layer));
+      core.lineCap = core.lineJoin = 'round';
+      core.lineWidth = Math.max(1, d.size * 0.22);
+      const c = hexToRgb(d.color), pale = v => Math.round(v + (255 - v) * 0.75);
+      core.strokeStyle = rgbToHex(pale(c.r), pale(c.g), pale(c.b));
+    }
     stroke = {
       ...target, layer, buffer, ctx, kind,
       base: copyCanvas(layer.canvas),
       alpha: d.opacity * (kind === 'marker' ? 0.45 : 1),
       size: d.size, shape: d.shape, filled: d.filled,
-      stamp: kind === 'brush' ? softStamp(d.size, d.color) : null,
+      core, coreCanvas: glow, mirrorX: d.mirror && kind !== 'gradient' ? state.stageW / 2 : null, hand: pt, aim: pt,
+      stamp: kind === 'brush' || kind === 'neon' ? softStamp(d.size, d.color) : null,
       start: pt, last: pt, mid: pt, rest: 0, dirty: null,
     };
     drawBar.classList.add('busy');
-    if (kind !== 'shape') strokeSegment(pt, pt, pt, true);
+    if (kind !== 'shape' && kind !== 'gradient') strokeSegment(pt, pt, pt, true);
   }
 
-  function extendStroke(pt) {
+  /** Draws once more on the other side of the stage when mirrored drawing is on. */
+  function both(ctx, draw) {
+    draw(ctx);
+    if (stroke.mirrorX === null) return;
+    ctx.save();
+    ctx.translate(stroke.mirrorX * 2, 0);
+    ctx.scale(-1, 1);
+    draw(ctx);
+    ctx.restore();
+  }
+
+  function extendStroke(point) {
     const s = stroke;
     if (!s) return;
-    if (s.kind === 'shape') { drawShapeTo(pt); return; }
+    if (s.kind === 'shape') { drawShapeTo(point); return; }
+    if (s.kind === 'gradient') { drawGradientTo(point); return; }
+    // The line follows the finger with a lag, which hides the shake
+    const follow = 1 - 0.9 * state.draw.smoothing;
+    const pt = { x: s.hand.x + (point.x - s.hand.x) * follow, y: s.hand.y + (point.y - s.hand.y) * follow };
+    s.hand = pt;
+    s.aim = point;
     if (Math.hypot(pt.x - s.last.x, pt.y - s.last.y) < 0.7) return;
     // Curve through the midpoints: no corners between touch events
     const mid = { x: (s.last.x + pt.x) / 2, y: (s.last.y + pt.y) / 2 };
@@ -3702,10 +3830,12 @@
   function finishStroke() {
     const s = stroke;
     if (!s) return;
-    if (s.kind === 'shape') {
+    if (s.kind === 'shape' || s.kind === 'gradient') {
       if (!s.dirty) { cancelStroke(); return; }
     } else {
       strokeSegment(s.mid, s.last, s.last, false);
+      // Catch up with the finger
+      if (Math.hypot(s.aim.x - s.last.x, s.aim.y - s.last.y) > 1) strokeSegment(s.last, s.last, s.aim, false);
     }
     stroke = null;
     drawBar.classList.remove('busy');
@@ -3733,29 +3863,38 @@
 
   function strokeSegment(a, c, b, dot) {
     const s = stroke, ctx = s.ctx, r = s.size / 2;
+    const line = (on) => {
+      on.beginPath();
+      on.moveTo(a.x, a.y);
+      if (dot) on.lineTo(a.x + 0.01, a.y); else on.quadraticCurveTo(c.x, c.y, b.x, b.y);
+      on.stroke();
+    };
     if (s.kind === 'pen' || s.kind === 'marker') {
-      ctx.beginPath();
-      if (dot) {
-        ctx.arc(a.x, a.y, r, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.moveTo(a.x, a.y);
-        ctx.quadraticCurveTo(c.x, c.y, b.x, b.y);
-        ctx.stroke();
-      }
+      both(ctx, line);
     } else {
-      const spacing = Math.max(0.6, s.size * (s.kind === 'brush' ? 0.08 : 0.16));
+      if (s.core) both(s.core, line);
+      const spacing = Math.max(0.6, s.size * ({ spray: 0.16, nib: 0.03, chalk: 0.12 }[s.kind] || 0.08));
       const put = (x, y) => {
-        if (s.kind === 'brush') { ctx.drawImage(s.stamp, x - r, y - r, s.size, s.size); return; }
-        const dots = Math.max(4, Math.round(s.size * 0.5)), dr = Math.max(0.5, s.size * 0.018);
-        ctx.beginPath();
-        for (let i = 0; i < dots; i++) {
-          const ang = Math.random() * Math.PI * 2, dist = Math.sqrt(Math.random()) * r;
-          const px = x + Math.cos(ang) * dist, py = y + Math.sin(ang) * dist;
-          ctx.moveTo(px + dr, py);
-          ctx.arc(px, py, dr, 0, Math.PI * 2);
+        if (s.stamp) { both(ctx, on => on.drawImage(s.stamp, x - r, y - r, s.size, s.size)); return; }
+        if (s.kind === 'nib') {
+          // A flat nib held at 45 degrees
+          const k = r * 0.7;
+          ctx.lineWidth = Math.max(1, s.size * 0.1);
+          both(ctx, on => { on.beginPath(); on.moveTo(x - k, y + k); on.lineTo(x + k, y - k); on.stroke(); });
+          return;
         }
-        ctx.fill();
+        const chalk = s.kind === 'chalk';
+        const dots = Math.max(4, Math.round(s.size * (chalk ? 1.8 : 0.5))), dr = Math.max(0.5, s.size * (chalk ? 0.03 : 0.018));
+        const spots = Array.from({ length: dots }, () => {
+          const ang = Math.random() * Math.PI * 2, dist = Math.sqrt(Math.random()) * r;
+          return [x + Math.cos(ang) * dist, y + Math.sin(ang) * dist];
+        });
+        if (chalk) ctx.globalAlpha = 0.25 + Math.random() * 0.75;
+        both(ctx, on => {
+          on.beginPath();
+          spots.forEach(([px, py]) => { on.moveTo(px + dr, py); on.arc(px, py, dr, 0, Math.PI * 2); });
+          on.fill();
+        });
       };
       if (dot) {
         for (let i = 0; i < 4; i++) put(a.x, a.y);
@@ -3772,20 +3911,80 @@
         }
       }
     }
-    showStroke(strokeBox([a, c, b], r + 2));
+    showBoth([a, c, b], r + 2);
   }
 
-  function drawShapeTo(pt) {
-    const s = stroke, ctx = s.ctx, a = s.start;
+  const mirrored = (points) => points.map(p => ({ x: stroke.mirrorX * 2 - p.x, y: p.y }));
+
+  function showBoth(points, pad) {
+    const boxes = [strokeBox(points, pad)];
+    if (stroke.mirrorX !== null) boxes.push(strokeBox(mirrored(points), pad));
+    boxes.forEach(showStroke);
+    return boxes.filter(Boolean);
+  }
+
+  /** Covers the whole layer: the first colour at the start of the line, the second at its end. */
+  function drawGradientTo(pt) {
+    const s = stroke, ctx = s.ctx, a = s.start, d = state.draw, len = Math.hypot(pt.x - a.x, pt.y - a.y);
+    if (len < 3) return;
+    const g = d.radial ? ctx.createRadialGradient(a.x, a.y, 0, a.x, a.y, len) : ctx.createLinearGradient(a.x, a.y, pt.x, pt.y);
+    g.addColorStop(0, d.color);
+    g.addColorStop(1, d.fadeOut ? d.color + '00' : d.color2);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (s.dirty) ctx.clearRect(s.dirty.x, s.dirty.y, s.dirty.w, s.dirty.h);
+    ctx.clearRect(0, 0, s.buffer.width, s.buffer.height);
+    ctx.restore();
+    ctx.fillStyle = g;
+    // The layer may be turned, so cover far more than the stage
+    const far = (state.stageW + state.stageH) * 4;
+    ctx.fillRect(-far, -far, far * 2, far * 2);
+    s.dirty = [{ x: 0, y: 0, w: s.layer.width, h: s.layer.height }];
+    s.dirty.forEach(showStroke);
+  }
+
+  function evened(a, pt) {
+    const dx = pt.x - a.x, dy = pt.y - a.y;
+    if (closedShape()) {
+      const side = Math.max(Math.abs(dx), Math.abs(dy));
+      return { x: a.x + (dx < 0 ? -side : side), y: a.y + (dy < 0 ? -side : side) };
+    }
+    const step = Math.PI / 12, ang = Math.round(Math.atan2(dy, dx) / step) * step, len = Math.hypot(dx, dy);
+    return { x: a.x + Math.cos(ang) * len, y: a.y + Math.sin(ang) * len };
+  }
+
+  function drawShapeTo(point) {
+    const s = stroke, ctx = s.ctx, a = s.start, pt = state.draw.even ? evened(a, point) : point;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    (s.dirty || []).forEach(b => ctx.clearRect(b.x, b.y, b.w, b.h));
     ctx.restore();
     const old = s.dirty;
     let pad = s.size / 2 + 2;
+    const L = Math.min(a.x, pt.x), T = Math.min(a.y, pt.y), W = Math.abs(pt.x - a.x), H = Math.abs(pt.y - a.y);
+    const X = k => L + W * k, Y = k => T + H * k;
+    const poly = (points) => { points.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.closePath(); };
     ctx.beginPath();
     if (s.shape === 'rect') {
-      ctx.rect(Math.min(a.x, pt.x), Math.min(a.y, pt.y), Math.abs(pt.x - a.x), Math.abs(pt.y - a.y));
+      ctx.rect(L, T, W, H);
+    } else if (s.shape === 'round') {
+      const c = Math.min(W, H) * 0.22;
+      ctx.moveTo(L + c, T);
+      ctx.arcTo(L + W, T, L + W, T + H, c); ctx.arcTo(L + W, T + H, L, T + H, c);
+      ctx.arcTo(L, T + H, L, T, c); ctx.arcTo(L, T, L + W, T, c);
+      ctx.closePath();
+    } else if (s.shape === 'triangle') {
+      poly([[0.5, 0], [1, 1], [0, 1]]);
+    } else if (s.shape === 'star') {
+      poly(Array.from({ length: 10 }, (_, i) => {
+        const ang = Math.PI * (i / 5 - 0.5), k = i % 2 ? 0.2 : 0.5;
+        return [0.5 + Math.cos(ang) * k, 0.5 + Math.sin(ang) * k];
+      }));
+    } else if (s.shape === 'heart') {
+      ctx.moveTo(X(0.5), Y(1));
+      ctx.bezierCurveTo(X(-0.25), Y(0.5), X(0.1), Y(-0.2), X(0.5), Y(0.22));
+      ctx.bezierCurveTo(X(0.9), Y(-0.2), X(1.25), Y(0.5), X(0.5), Y(1));
+      ctx.closePath();
+      pad += (W + H) * 0.1;
     } else if (s.shape === 'ellipse') {
       ctx.ellipse((a.x + pt.x) / 2, (a.y + pt.y) / 2, Math.abs(pt.x - a.x) / 2, Math.abs(pt.y - a.y) / 2, 0, 0, Math.PI * 2);
     } else {
@@ -3801,12 +4000,22 @@
         pad += head;
       }
     }
-    if (s.filled && (s.shape === 'rect' || s.shape === 'ellipse')) ctx.fill();
-    ctx.stroke();
-    const box = strokeBox([a, pt], pad);
-    s.dirty = box;
-    if (old) showStroke(old);
-    if (box) showStroke(box);
+    // The path keeps its place in layer pixels, so the mirror needs its own copy
+    const paint = () => { if (s.filled && closedShape()) ctx.fill(); ctx.stroke(); };
+    paint();
+    if (s.mirrorX !== null) {
+      const twin = copyCanvas(s.buffer), m = new DOMMatrix(stageToLayerTransform(s.layer));
+      const flip = m.multiply(new DOMMatrix([-1, 0, 0, 1, s.mirrorX * 2, 0])).multiply(m.inverse());
+      ctx.save();
+      ctx.setTransform(flip);
+      ctx.drawImage(twin, 0, 0);
+      ctx.restore();
+    }
+    const boxes = [strokeBox([a, pt], pad)];
+    if (s.mirrorX !== null) boxes.push(strokeBox(mirrored([a, pt]), pad));
+    s.dirty = boxes.filter(Boolean);
+    (old || []).forEach(showStroke);
+    s.dirty.forEach(showStroke);
   }
 
   /** Layer pixels around stage points, or null when they are outside the layer. */
@@ -3835,6 +4044,7 @@
     ctx.drawImage(base, x, y, w, h, x, y, w, h);
     ctx.globalAlpha = alpha;
     ctx.drawImage(buffer, x, y, w, h, x, y, w, h);
+    if (stroke.coreCanvas) ctx.drawImage(stroke.coreCanvas, x, y, w, h, x, y, w, h);
     ctx.restore();
   }
 
@@ -3922,6 +4132,490 @@
     toast(`Цвет ${rgbToHex(r, g, b)}`);
   }
 
+  // ---- Corrections and retouching: work on the pixels of the active still layer ----
+
+  const ONLY_STILL = 'Работает на фото и рисунках, GIF переведи в PNG';
+  const isStill = (layer) => Boolean(layer) && !layer.isGifAnimated && !layer.isVideo && !layer.isFx;
+  const ADJUST_FILTERS = [['none', 'Без фильтра'], ['mono', 'Ч/Б'], ['sepia', 'Сепия'], ['vintage', 'Винтаж'], ['cold', 'Холод'], ['poster', 'Постер'], ['negative', 'Негатив']];
+  const ADJUST_PARAMS = [
+    ['brightness', 'Яркость', -100, 100], ['contrast', 'Контраст', -100, 100], ['saturation', 'Насыщенность', -100, 100],
+    ['warmth', 'Теплота', -100, 100], ['hue', 'Оттенок', -180, 180], ['shadows', 'Тени', -100, 100], ['highlights', 'Света', -100, 100],
+    ['sharpness', 'Резкость', 0, 100], ['blur', 'Размытие', 0, 100], ['pixels', 'Пиксели', 0, 100], ['vignette', 'Виньетка', 0, 100],
+    ['outline', 'Обводка', 0, 100], ['shadow', 'Тень', 0, 100],
+  ];
+  const RETOUCH_KINDS = [['stamp', 'Штамп'], ['smudge', 'Палец'], ['blur', 'Размытие'], ['sharpen', 'Резкость'], ['lighten', 'Светлее'], ['darken', 'Темнее']];
+  const neutralAdjust = () => Object.fromEntries([['filter', 'none'], ...ADJUST_PARAMS.map(p => [p[0], 0])]);
+  const isNeutral = (a) => a.filter === 'none' && ADJUST_PARAMS.every(([id]) => !a[id]);
+
+  /** Smooth blur of RGBA pixels; see-through pixels don't bleed their hidden colour. */
+  function blurPixels(src, w, h, r) {
+    const size = w * h * 4;
+    let a = new Uint8ClampedArray(size), b = new Uint8ClampedArray(size);
+    for (let i = 0; i < size; i += 4) {
+      const k = src[i + 3] / 255;
+      a[i] = src[i] * k; a[i + 1] = src[i + 1] * k; a[i + 2] = src[i + 2] * k; a[i + 3] = src[i + 3];
+    }
+    const n = 2 * r + 1;
+    // Blurs the rows and writes them as columns, so two calls blur both ways
+    const turned = (from, to, w, h) => {
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        let s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+        for (let k = -r; k <= r; k++) {
+          const p = (row + Math.max(0, Math.min(w - 1, k))) * 4;
+          s0 += from[p]; s1 += from[p + 1]; s2 += from[p + 2]; s3 += from[p + 3];
+        }
+        for (let x = 0; x < w; x++) {
+          const o = (x * h + y) * 4;
+          to[o] = s0 / n; to[o + 1] = s1 / n; to[o + 2] = s2 / n; to[o + 3] = s3 / n;
+          const add = (row + (x + r + 1 < w ? x + r + 1 : w - 1)) * 4, sub = (row + (x > r ? x - r : 0)) * 4;
+          s0 += from[add] - from[sub]; s1 += from[add + 1] - from[sub + 1];
+          s2 += from[add + 2] - from[sub + 2]; s3 += from[add + 3] - from[sub + 3];
+        }
+      }
+    };
+    for (let i = 0; i < 2; i++) { turned(a, b, w, h); turned(b, a, h, w); }
+    for (let i = 0; i < size; i += 4) {
+      const k = a[i + 3];
+      if (k && k < 255) { a[i] = a[i] * 255 / k; a[i + 1] = a[i + 1] * 255 / k; a[i + 2] = a[i + 2] * 255 / k; }
+    }
+    return a;
+  }
+
+  function sharpenPixels(px, soft, amount) {
+    const out = new Uint8ClampedArray(px);
+    for (let i = 0; i < out.length; i++) if ((i & 3) !== 3) out[i] = px[i] + (px[i] - soft[i]) * amount;
+    return out;
+  }
+
+  function pixelatePixels(src, w, h, block) {
+    const out = new Uint8ClampedArray(src.length);
+    for (let by = 0; by < h; by += block) for (let bx = 0; bx < w; bx += block) {
+      const ex = Math.min(w, bx + block), ey = Math.min(h, by + block);
+      let r = 0, g = 0, b = 0, a = 0;
+      for (let y = by; y < ey; y++) for (let x = bx; x < ex; x++) {
+        const i = (y * w + x) * 4, k = src[i + 3];
+        r += src[i] * k; g += src[i + 1] * k; b += src[i + 2] * k; a += k;
+      }
+      const n = (ex - bx) * (ey - by);
+      for (let y = by; y < ey; y++) for (let x = bx; x < ex; x++) {
+        const o = (y * w + x) * 4;
+        if (a) { out[o] = r / a; out[o + 1] = g / a; out[o + 2] = b / a; out[o + 3] = a / n; }
+      }
+    }
+    return out;
+  }
+
+  const multiply3 = (a, b) => Array.from({ length: 9 }, (_, i) => {
+    const row = Math.floor(i / 3) * 3, col = i % 3;
+    return a[row] * b[col] + a[row + 1] * b[col + 3] + a[row + 2] * b[col + 6];
+  });
+
+  function colourMatrix(s) {
+    const lr = 0.299, lg = 0.587, lb = 0.114;
+    let sat = 1 + s.saturation / 100 * (s.saturation > 0 ? 1.5 : 1);
+    if (s.filter === 'mono' || s.filter === 'sepia') sat = 0;
+    if (s.filter === 'vintage') sat *= 0.75;
+    const a = 1 - sat, ang = s.hue / 180 * Math.PI, c = Math.cos(ang), n = Math.sin(ang);
+    const saturation = [lr * a + sat, lg * a, lb * a, lr * a, lg * a + sat, lb * a, lr * a, lg * a, lb * a + sat];
+    // Turns colours around the grey axis and keeps their brightness
+    const hue = [
+      lr + c * (1 - lr) - n * lr, lg - c * lg - n * lg, lb - c * lb + n * (1 - lb),
+      lr - c * lr + n * 0.143, lg + c * (1 - lg) + n * 0.140, lb - c * lb - n * 0.283,
+      lr - c * lr - n * (1 - lr), lg - c * lg + n * lg, lb + c * (1 - lb) + n * lb,
+    ];
+    const m = multiply3(saturation, hue);
+    if (s.filter === 'sepia') return multiply3([1.08, 0, 0, 0, 0.9, 0, 0, 0, 0.68], m);
+    if (s.filter === 'cold') return multiply3([0.86, 0, 0.02, 0, 0.97, 0.05, 0.03, 0.08, 1.08], m);
+    return m;
+  }
+
+  function toneCurve(s, gain) {
+    const c = s.contrast / 100, contrast = c < 0 ? 1 + c * 0.8 : 1 + c * 1.5;
+    return Float32Array.from({ length: 256 }, (_, i) => {
+      let v = i / 255 * gain;
+      v += s.shadows / 100 * 1.6 * v * (1 - v) * (1 - v);
+      v += s.highlights / 100 * 1.6 * v * v * (1 - v);
+      return Math.max(0, Math.min(1, (v + s.brightness / 100 * 0.4 - 0.5) * contrast + 0.5)) * 255;
+    });
+  }
+
+  function colourPixels(px, w, h, s) {
+    const warm = s.warmth / 100, m = colourMatrix(s), vignette = s.vignette / 100;
+    const cr = toneCurve(s, 1 + 0.22 * warm), cg = toneCurve(s, 1 + 0.02 * warm), cb = toneCurve(s, 1 - 0.22 * warm);
+    const cx = (w - 1) / 2, cy = (h - 1) / 2, far = Math.max(1, cx * cx + cy * cy);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+      if (!px[i + 3]) continue;
+      const r0 = cr[px[i]], g0 = cg[px[i + 1]], b0 = cb[px[i + 2]];
+      let r = m[0] * r0 + m[1] * g0 + m[2] * b0, g = m[3] * r0 + m[4] * g0 + m[5] * b0, b = m[6] * r0 + m[7] * g0 + m[8] * b0;
+      if (s.filter === 'negative') { r = 255 - r; g = 255 - g; b = 255 - b; }
+      else if (s.filter === 'poster') { r = Math.round(r / 51) * 51; g = Math.round(g / 51) * 51; b = Math.round(b / 51) * 51; }
+      else if (s.filter === 'vintage') { r = 28 + r * 0.86; g = 20 + g * 0.84; b = 34 + b * 0.68; }
+      if (vignette) {
+        const d = ((x - cx) * (x - cx) + (y - cy) * (y - cy)) / far, k = 1 - vignette * d * (0.4 + 0.6 * d);
+        r *= k; g *= k; b *= k;
+      }
+      px[i] = r; px[i + 1] = g; px[i + 2] = b;
+    }
+  }
+
+  /** Distance from every pixel to the nearest solid one. */
+  function solidDistance(px, w, h) {
+    const INF = 1e12, d = new Float32Array(w * h), n = Math.max(w, h);
+    for (let i = 0; i < d.length; i++) d[i] = px[i * 4 + 3] >= 128 ? 0 : INF;
+    const f = new Float32Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+    const line = (start, step, count) => {
+      for (let i = 0; i < count; i++) f[i] = d[start + i * step];
+      let k = 0;
+      v[0] = 0; z[0] = -INF; z[1] = INF;
+      for (let q = 1; q < count; q++) {
+        let at;
+        for (;;) {
+          const p = v[k];
+          at = ((f[q] + q * q) - (f[p] + p * p)) / (2 * (q - p));
+          if (at <= z[k] && k > 0) k--; else break;
+        }
+        if (at <= z[k]) at = z[k];
+        v[++k] = q; z[k] = at; z[k + 1] = INF;
+      }
+      k = 0;
+      for (let q = 0; q < count; q++) {
+        while (z[k + 1] < q) k++;
+        d[start + q * step] = (q - v[k]) * (q - v[k]) + f[v[k]];
+      }
+    };
+    for (let x = 0; x < w; x++) line(x, w, h);
+    for (let y = 0; y < h; y++) line(y * w, 1, w);
+    return d.map(Math.sqrt);
+  }
+
+  /** Outline and shadow go behind the picture and show only where it is see-through. */
+  function edgePixels(px, w, h, s, color) {
+    const unit = Math.max(w, h) / 100, wide = s.outline / 100 * 5 * unit, soft = s.shadow / 100 * 4 * unit;
+    const dist = wide > 0 ? solidDistance(px, w, h) : null, { r, g, b } = hexToRgb(color);
+    const body = new Float32Array(w * h);
+    for (let i = 0; i < body.length; i++) {
+      const own = px[i * 4 + 3] / 255;
+      body[i] = dist ? Math.max(own, Math.max(0, Math.min(1, wide + 0.5 - dist[i]))) : own;
+    }
+    const shift = Math.round(soft * 0.7);
+    let shade = null;
+    if (soft > 0) {
+      const flat = new Uint8ClampedArray(px.length);
+      for (let i = 0; i < body.length; i++) flat[i * 4 + 3] = body[i] * 255;
+      shade = blurPixels(flat, w, h, Math.max(1, Math.round(soft * 0.6)));
+    }
+    const under = (o, r, g, b, k) => {
+      const ta = px[o + 3] / 255, ba = k * (1 - ta), a = ta + ba;
+      if (a <= 0) return;
+      px[o] = (px[o] * ta + r * ba) / a; px[o + 1] = (px[o + 1] * ta + g * ba) / a; px[o + 2] = (px[o + 2] * ta + b * ba) / a;
+      px[o + 3] = a * 255;
+    };
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const o = i * 4;
+      if (px[o + 3] === 255) continue;
+      if (dist) under(o, r, g, b, body[i]);
+      if (shade && x >= shift && y >= shift) under(o, 0, 0, 0, shade[((y - shift) * w + x - shift) * 4 + 3] / 255 * 0.6);
+    }
+  }
+
+  /** From the pixel of [a] to the pixel of [b] by t; transparency is counted, so edges don't get dark rims. */
+  function mixPixel(out, o, a, ai, b, bi, t) {
+    const ka = a[ai + 3] * (1 - t), kb = b[bi + 3] * t, k = ka + kb;
+    if (k <= 0) { out[o + 3] = 0; return; }
+    const r = (a[ai] * ka + b[bi] * kb) / k, g = (a[ai + 1] * ka + b[bi + 1] * kb) / k, u = (a[ai + 2] * ka + b[bi + 2] * kb) / k;
+    out[o] = r; out[o + 1] = g; out[o + 2] = u; out[o + 3] = k;
+  }
+
+  function adjustPixels(src, w, h, s, color, mask) {
+    const long = Math.max(w, h);
+    let px = src;
+    if (s.pixels) px = pixelatePixels(px, w, h, 2 + Math.round(s.pixels / 100 * long / 16));
+    if (s.blur) px = blurPixels(px, w, h, Math.max(1, Math.round(s.blur / 100 * long / 40)));
+    if (s.sharpness) px = sharpenPixels(px, blurPixels(px, w, h, Math.max(1, Math.floor(long / 900))), s.sharpness / 50);
+    if (px === src) px = new Uint8ClampedArray(src);
+    colourPixels(px, w, h, s);
+    if (s.outline || s.shadow) edgePixels(px, w, h, s, color);
+    if (mask) for (let i = 0; i < mask.length; i++) if (mask[i] < 255) mixPixel(px, i * 4, src, i * 4, px, i * 4, mask[i] / 255);
+    return px;
+  }
+
+  // One correction in progress: always worked out from the original pixels, so sliders can go back and forth
+  let adjusting = null;
+  let adjustNow = neutralAdjust();
+  let adjustParam = 'brightness';
+  const adjustBar = document.getElementById('adjustBar');
+  const chipRow = (row, items, isOn, pick) => {
+    const at = row.scrollLeft;
+    row.innerHTML = '';
+    items.forEach(([id, label]) => {
+      const b = document.createElement('button');
+      b.className = 'text-btn' + (isOn(id) ? ' on' : '');
+      b.textContent = label;
+      b.addEventListener('click', () => pick(id));
+      row.appendChild(b);
+    });
+    row.scrollLeft = at;
+  };
+
+  function updateAdjustBar() {
+    const [, , min, max] = ADJUST_PARAMS.find(p => p[0] === adjustParam);
+    chipRow(document.getElementById('adjustFilters'), ADJUST_FILTERS, id => adjustNow.filter === id, id => changeAdjust({ filter: id }));
+    chipRow(document.getElementById('adjustParams'), ADJUST_PARAMS.map(([id, label]) => [id, adjustNow[id] ? `${label} ${adjustNow[id]}` : label]),
+      id => adjustParam === id, id => { adjustParam = id; updateAdjustBar(); });
+    const range = document.getElementById('adjustRange');
+    range.min = String(min); range.max = String(max); range.value = String(adjustNow[adjustParam]);
+    document.getElementById('adjustVal').textContent = String(adjustNow[adjustParam]);
+    const color = document.getElementById('adjustColor');
+    color.value = state.draw.color;
+    color.style.display = adjustParam === 'outline' ? '' : 'none';
+    document.getElementById('adjustScope').textContent = (adjusting ? adjusting.mask : state.selection) ? 'Только внутри выделения' : 'Весь слой';
+  }
+
+  function selectedPart(layer) {
+    const sel = state.selection;
+    if (!sel || !(sel.closed || (sel.type === 'polygon' && sel.points.length >= 3))) return null;
+    const mask = new Uint8ClampedArray(layer.width * layer.height), found = currentSmart();
+    if (found) {
+      const bits = smartBits(found);
+      for (let i = 0; i < mask.length; i++) if (bitGet(bits, i)) mask[i] = 255;
+    } else {
+      const d = renderSelectionMask(layer, sel).getContext('2d').getImageData(0, 0, layer.width, layer.height).data;
+      for (let i = 0; i < mask.length; i++) mask[i] = d[i * 4 + 3];
+    }
+    return mask;
+  }
+
+  function changeAdjust(change) {
+    if (!adjusting) {
+      const layer = getActiveLayer();
+      if (!isStill(layer)) { toast(ONLY_STILL); updateAdjustBar(); return; }
+      const mask = selectedPart(layer), base = layer.ctx.getImageData(0, 0, layer.width, layer.height);
+      if (!pushHistory(layer)) { toast('Не хватает памяти'); return; }
+      adjusting = { layer, base, mask, frame: 0 };
+    }
+    Object.assign(adjustNow, change);
+    updateAdjustBar();
+    // Only the newest position of the slider matters
+    if (!adjusting.frame) adjusting.frame = requestAnimationFrame(() => { if (adjusting) { adjusting.frame = 0; showAdjust(); } });
+  }
+
+  function showAdjust() {
+    const { layer, base, mask } = adjusting;
+    layer.ctx.putImageData(new ImageData(adjustPixels(base.data, layer.width, layer.height, adjustNow, state.draw.color, mask), layer.width, layer.height), 0, 0);
+  }
+
+  function finishAdjust(keep = true) {
+    const work = adjusting;
+    if (work) {
+      if (work.frame) cancelAnimationFrame(work.frame);
+      if (!keep || isNeutral(adjustNow)) rollbackLastEdit(work.layer);
+      else if (work.frame) showAdjust();
+      adjusting = null;
+      updateStatusAndInfo();
+      renderLayersModalList();
+    }
+    adjustNow = neutralAdjust();
+    updateAdjustBar();
+  }
+
+  function settle() {
+    finishRetouch();
+    finishStroke();
+    if (adjusting) finishAdjust();
+  }
+
+  document.getElementById('adjustRange').addEventListener('input', (e) => changeAdjust({ [adjustParam]: Number(e.target.value) }));
+  document.getElementById('adjustColor').addEventListener('input', (e) => { setDrawColor(e.target.value); if (adjusting) changeAdjust({}); });
+  document.getElementById('adjustCancel').addEventListener('click', () => finishAdjust(false));
+  document.getElementById('adjustDone').addEventListener('click', () => setTool('move'));
+
+  // Retouching
+  const retouchSet = { kind: 'stamp', size: 40, strength: 0.8, softness: 0.6, source: null };
+  const retouchBar = document.getElementById('retouchBar');
+  let retouch = null;
+
+  function updateRetouchBar() {
+    const r = retouchSet;
+    chipRow(document.getElementById('retouchKinds'), RETOUCH_KINDS, id => r.kind === id, id => { r.kind = id; updateRetouchBar(); renderOverlay(); });
+    const row = document.getElementById('retouchSource');
+    row.style.display = r.kind === 'stamp' ? '' : 'none';
+    if (r.source) {
+      chipRow(row, [['new', 'Другой источник']], () => false, () => { r.source = null; updateRetouchBar(); renderOverlay(); });
+    } else {
+      row.innerHTML = '<span class="meta-text" style="color:var(--info);padding:6px 0;">Тапни место, откуда копировать</span>';
+    }
+    [['Size', r.size, r.size], ['Strength', r.strength * 100, '%'], ['Soft', r.softness * 100, '%']].forEach(([id, v, unit]) => {
+      document.getElementById(`retouch${id}`).value = String(Math.round(v));
+      document.getElementById(`retouch${id}Val`).textContent = Math.round(v) + (unit === '%' ? '%' : '');
+    });
+  }
+  document.getElementById('retouchSize').addEventListener('input', (e) => { retouchSet.size = Number(e.target.value); updateRetouchBar(); });
+  document.getElementById('retouchStrength').addEventListener('input', (e) => { retouchSet.strength = Number(e.target.value) / 100; updateRetouchBar(); });
+  document.getElementById('retouchSoft').addEventListener('input', (e) => { retouchSet.softness = Number(e.target.value) / 100; updateRetouchBar(); });
+
+  /** Where the stamp copies from right now; moves along with the brush. */
+  function stampSource() {
+    const { kind, source } = retouchSet;
+    if (kind !== 'stamp' || !source) return null;
+    return retouch ? { x: source.x + retouch.stage.x - retouch.from.x, y: source.y + retouch.stage.y - retouch.from.y } : source;
+  }
+
+  function beginRetouch(pt) {
+    const layer = getActiveLayer(), set = retouchSet;
+    if (!isStill(layer)) { toast(ONLY_STILL); return; }
+    if (!layer.visible) { toast('Слой скрыт — включи его в «Слоях»'); return; }
+    if (set.kind === 'stamp' && !set.source) {
+      set.source = pt;
+      updateRetouchBar();
+      renderOverlay();
+      toast('Источник выбран — теперь рисуй');
+      return;
+    }
+    if (!pushHistory(layer)) { toast('Не хватает памяти'); return; }
+    const w = layer.width, h = layer.height, src = layer.ctx.getImageData(0, 0, w, h).data;
+    const at = stageToLayerPt(pt, layer), from = set.kind === 'stamp' ? stageToLayerPt(set.source, layer) : at;
+    retouch = {
+      layer, w, h, src, out: new ImageData(new Uint8ClampedArray(src), w, h), done: new Uint8Array(w * h),
+      kind: set.kind, r: Math.max(0.7, set.size / 2 / layer.scale), softness: Math.max(0.05, set.softness), strength: set.strength,
+      dx: Math.round(from.x - at.x), dy: Math.round(from.y - at.y), rest: 0, last: at, from: pt, stage: pt,
+      ready: ['blur', 'sharpen'].includes(set.kind) ? new Uint8ClampedArray(src.length) : null, tiles: new Set(), paint: null,
+    };
+    retouchBar.classList.add('busy');
+    retouchSegment(at, at, true);
+  }
+
+  function moveRetouch(pt) {
+    const to = stageToLayerPt(pt, retouch.layer);
+    retouchSegment(retouch.last, to, false);
+    retouch.last = to;
+    retouch.stage = pt;
+  }
+
+  function finishRetouch() {
+    if (!retouch) return;
+    retouch = null;
+    retouchBar.classList.remove('busy');
+    updateStatusAndInfo();
+    renderLayersModalList();
+    renderOverlay();
+  }
+
+  function cancelRetouch() {
+    const layer = retouch.layer;
+    finishRetouch();
+    rollbackLastEdit(layer);
+  }
+
+  function retouchSegment(a, b, first) {
+    const s = retouch, step = Math.max(1, s.r * (s.kind === 'smudge' ? 0.1 : 0.18)), len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (first) retouchDab(a.x, a.y);
+    let at = step - s.rest;
+    for (; at <= len; at += step) retouchDab(a.x + (b.x - a.x) * at / len, a.y + (b.y - a.y) * at / len);
+    s.rest = len - (at - step);
+    const pad = Math.ceil(s.r) + 1;
+    const x = Math.max(0, Math.floor(Math.min(a.x, b.x)) - pad), y = Math.max(0, Math.floor(Math.min(a.y, b.y)) - pad);
+    const w = Math.min(s.w, Math.ceil(Math.max(a.x, b.x)) + pad + 1) - x, h = Math.min(s.h, Math.ceil(Math.max(a.y, b.y)) + pad + 1) - y;
+    if (w > 0 && h > 0) s.layer.ctx.putImageData(s.out, 0, 0, x, y, w, h);
+  }
+
+  function retouchDab(x, y) {
+    const s = retouch, { w, h, src, r } = s, out = s.out.data, reach = Math.ceil(r);
+    const cx = Math.round(x), cy = Math.round(y), core = 1 - s.softness, side = 2 * reach + 1;
+    const weight = (d) => { const t = Math.min(1, (1 - d) / (1 - core)); return t * t * (3 - 2 * t); };
+    if (s.kind === 'smudge' && !s.paint) {
+      s.paint = new Uint8ClampedArray(side * side * 4);
+      for (let i = 0; i < side * side; i++) {
+        const px = Math.max(0, Math.min(w - 1, cx + i % side - reach)), py = Math.max(0, Math.min(h - 1, cy + Math.floor(i / side) - reach));
+        const o = (py * w + px) * 4;
+        for (let c = 0; c < 4; c++) s.paint[i * 4 + c] = out[o + c];
+      }
+      return;
+    }
+    const pull = 0.55 + 0.43 * s.strength, spot = [0, 0, 0, 0];
+    for (let py = Math.max(0, cy - reach); py <= Math.min(h - 1, cy + reach); py++) for (let px = Math.max(0, cx - reach); px <= Math.min(w - 1, cx + reach); px++) {
+      const i = py * w + px, o = i * 4;
+      if (s.kind === 'smudge') {
+        const d = Math.hypot(px - cx, py - cy) / r;
+        if (d >= 1) continue;
+        // Drags the paint under the finger along
+        const p = ((py - cy + reach) * side + px - cx + reach) * 4;
+        mixPixel(out, o, out, o, s.paint, p, pull * weight(d));
+        for (let c = 0; c < 4; c++) s.paint[p + c] = out[o + c];
+        continue;
+      }
+      const d = Math.hypot(px - x, py - y) / r;
+      if (d >= 1) continue;
+      const k = Math.round(weight(d) * 255);
+      // Going over it again in one stroke adds nothing
+      if (k <= s.done[i]) continue;
+      let from = src, fi = o;
+      if (s.kind === 'stamp') {
+        const sx = px + s.dx, sy = py + s.dy;
+        if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+        fi = (sy * w + sx) * 4;
+        if (!src[fi + 3]) continue; // an empty place has nothing to copy
+      } else if (s.kind === 'lighten' || s.kind === 'darken') {
+        for (let c = 0; c < 3; c++) spot[c] = s.kind === 'lighten' ? src[o + c] + (255 - src[o + c]) * 0.45 : src[o + c] * 0.5;
+        spot[3] = src[o + 3];
+        from = spot; fi = 0;
+      } else {
+        prepareTile(px >> 6, py >> 6);
+        from = s.ready;
+      }
+      s.done[i] = k;
+      mixPixel(out, o, src, o, from, fi, k / 255 * s.strength);
+    }
+  }
+
+  /** The blurred or sharpened picture, worked out only where the brush goes. */
+  function prepareTile(tx, ty) {
+    const s = retouch, key = ty * 4096 + tx;
+    if (s.tiles.has(key)) return;
+    s.tiles.add(key);
+    const { w, h, src } = s, soft = s.kind === 'blur' ? Math.max(2, Math.min(20, Math.round(s.r * 0.12))) : Math.max(1, Math.floor(Math.max(w, h) / 900));
+    const pad = soft * 2 + 1, l = Math.max(0, tx * 64 - pad), t = Math.max(0, ty * 64 - pad);
+    const pw = Math.min(w, (tx + 1) * 64 + pad) - l, ph = Math.min(h, (ty + 1) * 64 + pad) - t;
+    const patch = new Uint8ClampedArray(pw * ph * 4);
+    for (let y = 0; y < ph; y++) patch.set(src.subarray(((y + t) * w + l) * 4, ((y + t) * w + l + pw) * 4), y * pw * 4);
+    const blurred = blurPixels(patch, pw, ph, soft), result = s.kind === 'blur' ? blurred : sharpenPixels(patch, blurred, 1.8);
+    const right = Math.min(w, (tx + 1) * 64), left = tx * 64;
+    for (let y = ty * 64; y < Math.min(h, (ty + 1) * 64); y++) {
+      const from = ((y - t) * pw + left - l) * 4;
+      s.ready.set(result.subarray(from, from + (right - left) * 4), (y * w + left) * 4);
+    }
+  }
+  updateAdjustBar();
+  updateRetouchBar();
+
+  // How a layer mixes with everything under it
+  const BLENDS = [['normal', 'Обычный'], ['multiply', 'Умножение'], ['screen', 'Экран'], ['overlay', 'Перекрытие'], ['darken', 'Затемнение'], ['lighten', 'Осветление']];
+  function updateBlendModes() {
+    const layer = getActiveLayer();
+    chipRow(document.getElementById('blendModes'), BLENDS, id => (layer?.blend || 'normal') === id, id => {
+      const active = getActiveLayer();
+      if (!active) return;
+      active.blend = id;
+      updateLayerTransformDOM(active);
+      updateBlendModes();
+    });
+  }
+
+  const TEXT_FONTS = [
+    ['plain', 'Обычный', 'system-ui, -apple-system, Roboto, sans-serif'], ['serif', 'С засечками', 'Georgia, "Noto Serif", serif'],
+    ['narrow', 'Узкий', '"Roboto Condensed", "Arial Narrow", sans-serif-condensed, sans-serif'], ['mono', 'Печатный', 'ui-monospace, "Droid Sans Mono", monospace'],
+    ['hand', 'Рукописный', '"Dancing Script", "Segoe Script", "Snell Roundhand", cursive'],
+  ];
+  const textLook = { font: 'plain', bold: true, italic: false };
+  const textFont = (size) => `${textLook.italic ? 'italic ' : ''}${textLook.bold ? 700 : 400} ${size}px ${TEXT_FONTS.find(f => f[0] === textLook.font)[2]}`;
+  function updateTextFonts() {
+    chipRow(document.getElementById('textFonts'), [...TEXT_FONTS, ['bold', 'Жирный'], ['italic', 'Курсив']],
+      id => textLook[id] === true || textLook.font === id,
+      id => { if (id === 'bold' || id === 'italic') textLook[id] = !textLook[id]; else textLook.font = id; updateTextFonts(); });
+    document.getElementById('textInput').style.font = textFont(18);
+  }
+  updateTextFonts();
+
   let textPoint = null;
   function askText(pt) {
     textPoint = pt;
@@ -3930,8 +4624,8 @@
   }
 
   function addTextLayer(text, pt) {
-    const size = 160, pad = 24, line = Math.round(size * 1.2);
-    const font = `600 ${size}px system-ui, -apple-system, Roboto, sans-serif`;
+    const size = 160, pad = 44, line = Math.round(size * 1.2);
+    const font = textFont(size);
     const lines = text.split('\n');
     const probe = document.createElement('canvas').getContext('2d');
     probe.font = font;
@@ -4000,7 +4694,8 @@
 
     // Start two-finger gesture (pinch zoom / layer scale + rotate)
     if (activePointers.size === 2) {
-      if (stroke) cancelStroke();
+      if (retouch) cancelRetouch();
+      else if (stroke) cancelStroke();
       else if (state.isDrawing) state.selection = null;
       pendingDown = null;
       state.isDrawing = false;
@@ -4032,7 +4727,9 @@
   });
 
   function beginTool(pt) {
-    if (state.tool === 'draw' || state.tool === 'shape') { beginStroke(pt); return; }
+    if (['draw', 'shape', 'gradient'].includes(state.tool)) { beginStroke(pt); return; }
+    if (state.tool === 'retouch') { beginRetouch(pt); return; }
+    if (state.tool === 'adjust') return;
     if (state.tool === 'fill') { fillAt(pt); return; }
     if (state.tool === 'pick') { pickColorAt(pt); return; }
     if (state.tool === 'text') { askText(pt); return; }
@@ -4156,6 +4853,12 @@
       return;
     }
 
+    if (retouch) {
+      const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      (events.length ? events : [e]).forEach(ev => moveRetouch(getStagePt(ev)));
+      renderOverlay();
+      return;
+    }
     if (stroke) {
       const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
       (events.length ? events : [e]).forEach(ev => extendStroke(getStagePt(ev)));
@@ -4205,6 +4908,7 @@
       state.dragStartPt = null;
       state.dragStartPos = null;
     }
+    if (retouch) { finishRetouch(); return; }
     if (stroke) { finishStroke(); return; }
     if (!state.isDrawing) return;
     state.isDrawing = false;
@@ -4285,7 +4989,7 @@
   }
   showRailIcon();
   function setTool(tool) {
-    finishStroke();
+    settle();
     if (tool === 'pick' && state.tool !== 'pick') pickReturnTool = DRAW_TOOLS.includes(state.tool) ? state.tool : 'draw';
     state.tool = tool;
     showRailIcon();
@@ -4293,6 +4997,9 @@
       state.selection = null;
       updateDrawBar();
     }
+    if (tool === 'retouch') { state.selection = null; updateRetouchBar(); }
+    if (tool === 'adjust') updateAdjustBar();
+    if ((tool === 'retouch' || tool === 'adjust') && !isStill(getActiveLayer())) toast(ONLY_STILL);
     document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
     interactionLayer.style.cursor = tool === 'move' ? 'grab' : hasBrushCursor() ? 'none' : 'crosshair';
     updateStatusAndInfo();
@@ -5102,12 +5809,17 @@
      [
       "[data-tool=\"draw\"]",
       "Рисовать",
-      "Карандаш, мягкая кисть, маркер и спрей. Цвет, размер и плотность — внизу. Рисунок ложится отдельным слоем, фото не портится."
+      "Карандаш, мягкая кисть, маркер, перо, мел, спрей и неон. «Плавность» убирает дрожание, «Симметрия» повторяет линию на другой половине. Рисунок ложится отдельным слоем, фото не портится."
      ],
      [
       "[data-tool=\"shape\"]",
       "Линии и фигуры",
-      "Линия, стрелка, прямоугольник и овал: проведи пальцем от начала до конца."
+      "Проведи пальцем от начала до конца. «Ровно» делает квадрат, круг и линию под ровным углом, «Пунктир» — прерывистый контур."
+     ],
+     [
+      "[data-tool=\"gradient\"]",
+      "Градиент",
+      "Проведи линию: в начале первый цвет, в конце второй. «В прозрачный» плавно уводит цвет в пустоту."
      ],
      [
       "[data-tool=\"fill\"]",
@@ -5117,12 +5829,22 @@
      [
       "[data-tool=\"text\"]",
       "Текст",
-      "Тапни по месту и напиши. Текст становится слоем: его можно двигать, крутить и менять размер."
+      "Тапни по месту, напиши и выбери шрифт. Текст становится слоем: его можно двигать, крутить и менять размер."
      ],
      [
       "[data-tool=\"pick\"]",
       "Пипетка",
       "Берёт цвет с картинки для рисования."
+     ],
+     [
+      "[data-tool=\"retouch\"]",
+      "Ретушь",
+      "Правит само фото. Штамп копирует с выбранного места и закрывает лишнее, палец размазывает, остальные размывают, делают резче, светлее или темнее."
+     ],
+     [
+      "[data-tool=\"adjust\"]",
+      "Правка",
+      "Фильтры, яркость, цвет, резкость, размытие, обводка и тень. Если сначала выделить область, изменится только она. «Отмена» возвращает как было."
      ],
      [
       "[data-tool=\"eraser\"]",
@@ -5207,7 +5929,7 @@
      [
       "#layersBtn",
       "Слои",
-      "Порядок, видимость, размер, поворот и прозрачность слоёв. «+ По ссылке» загружает картинку из интернета. Здесь же эффекты: звёзды, искры, снег, дождь."
+      "Порядок, видимость, размер, поворот, прозрачность и режим наложения слоёв. «+ По ссылке» загружает картинку из интернета. Здесь же эффекты: звёзды, искры, снег, дождь."
      ],
      [
       "#undoBtn",
