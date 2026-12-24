@@ -435,7 +435,7 @@
   .player.show { display: flex; }
   .player-top { display: flex; align-items: center; gap: 6px; padding: 8px; }
   .player-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-  .player-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .player-stage { flex: 1; min-height: 0; overflow: hidden; touch-action: none; display: flex; align-items: center; justify-content: center; }
   .player-stage video { width: 100%; height: 100%; object-fit: contain; }
   .player-stage video[hidden] { display: none; }
   .player-top input { flex: 1; min-width: 0; background: transparent; color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 16px; }
@@ -2595,6 +2595,7 @@
         document.getElementById('playerName').textContent = item.name;
         document.getElementById('playerHint').hidden = true;
         playerVideo.hidden = false;
+        zoomVideo(1, 0, 0);
         playerSave.disabled = false;
         done(true);
       };
@@ -2607,7 +2608,64 @@
     });
   }
 
+  // Two fingers zoom the picture, one moves it
+  const playerStage = playerVideo.parentElement;
+  let videoZoom = 1, videoX = 0, videoY = 0, held = null;
+
+  function zoomVideo(zoom, x, y) {
+    const w = playerStage.clientWidth, h = playerStage.clientHeight;
+    const fit = Math.min(w / playerVideo.videoWidth, h / playerVideo.videoHeight) * zoom;
+    const maxX = Math.max(0, (playerVideo.videoWidth * fit - w) / 2) || 0;
+    const maxY = Math.max(0, (playerVideo.videoHeight * fit - h) / 2) || 0;
+    videoZoom = zoom;
+    videoX = Math.min(maxX, Math.max(-maxX, x));
+    videoY = Math.min(maxY, Math.max(-maxY, y));
+    playerVideo.style.transform = zoom === 1 ? '' : `translate(${videoX}px, ${videoY}px) scale(${zoom})`;
+    // The browser's own buttons would grow with the picture; a tap pauses instead
+    playerVideo.controls = zoom === 1;
+  }
+
+  function fingers(e) {
+    const box = playerStage.getBoundingClientRect();
+    const [a, b] = [e.touches[0], e.touches[1] || e.touches[0]];
+    return {
+      count: Math.min(2, e.touches.length),
+      x: (a.clientX + b.clientX) / 2 - box.left - box.width / 2,
+      y: (a.clientY + b.clientY) / 2 - box.top - box.height / 2,
+      gap: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+    };
+  }
+
+  playerStage.addEventListener('touchstart', (e) => {
+    if (playerVideo.hidden) return;
+    const moved = held ? held.moved : false;
+    held = { ...fingers(e), moved: moved || e.touches.length > 1 };
+    if (e.touches.length > 1 || videoZoom > 1) e.preventDefault();
+  }, { passive: false });
+  playerStage.addEventListener('touchmove', (e) => {
+    if (!held || (held.count < 2 && videoZoom === 1)) return;
+    e.preventDefault();
+    const now = fingers(e);
+    if (now.count !== held.count) { held = { ...now, moved: true }; return; }
+    if (!held.moved && Math.hypot(now.x - held.x, now.y - held.y) < 8) return;
+    const zoom = held.count > 1 && held.gap > 0 ? Math.min(8, Math.max(1, videoZoom * now.gap / held.gap)) : videoZoom;
+    const k = zoom / videoZoom;
+    zoomVideo(zoom, now.x - (held.x - videoX) * k, now.y - (held.y - videoY) * k);
+    held = { ...now, moved: true };
+  }, { passive: false });
+  playerStage.addEventListener('touchend', (e) => {
+    if (!held) return;
+    if (e.touches.length) { held = { ...fingers(e), moved: true }; return; }
+    if (!held.moved && videoZoom > 1) {
+      if (playerVideo.paused) playerVideo.play().catch(() => {}); else playerVideo.pause();
+    }
+    held = null;
+  });
+  playerStage.addEventListener('touchcancel', () => { held = null; });
+  window.addEventListener('resize', () => { if (!playerVideo.hidden) zoomVideo(1, 0, 0); });
+
   function stopWatching() {
+    zoomVideo(1, 0, 0);
     playerVideo.pause();
     playerVideo.hidden = true;
     playerSave.disabled = true;
@@ -5009,7 +5067,7 @@
      [
       "#playerBtn",
       "Смотреть видео",
-      "Плеер: видео с телефона или по ссылке, со звуком. «Сохранить» скачивает его целиком."
+      "Плеер: видео с телефона или по ссылке, со звуком. Два пальца увеличивают и уменьшают картинку, один двигает, тап ставит увеличенное видео на паузу. «Сохранить» скачивает его целиком."
      ],
      [
       "[data-tool=\"move\"]",
