@@ -2646,7 +2646,7 @@
       if (await playVideo(found, { name: videoName(found), url: found })) return;
     }
     stopWatching();
-    toast('Видео по этой ссылке не открылось. Нужна прямая ссылка на файл');
+    toast('Не открылось: нужна прямая ссылка на видео');
   }
 
   async function saveWatched() {
@@ -2676,7 +2676,7 @@
       if (e.name !== 'AbortError') {
         // The site forbids reading the file: the browser can still open it with its own download button
         window.open(item.url, '_blank', 'noopener');
-        toast('Сайт не даёт сохранить сразу. Видео открыто отдельно: ⋮ → «Скачать»');
+        toast('В новой вкладке нажми ⋮ → «Скачать»');
       }
     } finally {
       savingVideo = null;
