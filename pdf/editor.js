@@ -578,11 +578,11 @@ export function createPdfEditor({ toast, download, lift, layerPicture, readPictu
   canvas.addEventListener('pointercancel', release);
 
   function tap(pt) {
-    const near = 6 / view.k, items = page().items;
+    const near = 10 / view.k, items = page().items;
     if (tool === 'text') addText(...pt);
     else if (tool === 'pen') setItems(list => [...list, { type: 'stroke', marker: false, ...pen, points: [pt] }]);
     else if (tool === 'edit') {
-      const i = items.findLastIndex(x => x.type === 'text' && hits(x, ...pt, near)), line = (page().lines || []).find(l => hits(l, ...pt, near));
+      const i = items.findLastIndex(x => x.type === 'text' && hits(x, ...pt, near)), line = (page().lines || []).filter(l => hits(l, ...pt, near)).sort((a, b) => Math.abs(toItem(a, ...pt)[1]) - Math.abs(toItem(b, ...pt)[1]))[0];
       if (i >= 0) editItem(i); else if (line) editLine(line);
     }
     draw();
