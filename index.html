@@ -468,6 +468,9 @@
   .draw-slider { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
   .draw-bar .draw-slider input[type="range"] { width: 60px; min-width: 0; }
   .draw-slider strong { min-width: 26px; color: var(--text); }
+  .hand-thumb { width: 36px; height: 36px; padding: 2px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); }
+  .hand-thumb.on { border-color: var(--info); }
+  .hand-thumb canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
 
   .transform-bar input[type="range"] {
     width: 100px;
@@ -624,30 +627,23 @@
     font-size: 13px;
   }
 
-  .info-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    font-size: 12px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px;
-  }
-
-  .info-cell span {
-    display: block;
-    color: var(--muted);
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-
-  .info-cell strong {
-    color: var(--text);
-    font-weight: 600;
-    word-break: break-word;
-  }
+  .set-info { margin: -6px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .set-group h3 { margin: 0 0 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; font-size: 14px; border-bottom: 1px solid var(--border); }
+  .set-group .set-row:last-child { border-bottom: 0; }
+  .set-row label { flex: 1; }
+  .set-color { width: 40px; height: 26px; padding: 0; border: 1px solid var(--border); border-radius: 7px; background: none; cursor: pointer; }
+  .set-save { display: flex; gap: 6px; padding-top: 6px; }
+  .set-save .text-btn { flex: 1; padding: 6px 4px; font-size: 12px; }
+  .stepper { display: inline-flex; align-items: center; height: 32px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .stepper button { width: 34px; height: 100%; border: 0; background: none; color: var(--text); font-size: 17px; cursor: pointer; touch-action: manipulation; user-select: none; }
+  .stepper button:active { background: var(--surface-2); }
+  .stepper input { width: 42px; height: 100%; border: 0; padding: 0; background: none; color: var(--text); font: inherit; font-size: 16px; text-align: center; appearance: textfield; -moz-appearance: textfield; }
+  .stepper input::-webkit-inner-spin-button { display: none; }
+  .switch { appearance: none; -webkit-appearance: none; flex: none; width: 36px; height: 20px; margin: 0; border-radius: 999px; background: var(--border); position: relative; cursor: pointer; transition: background 0.15s ease; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); transition: transform 0.15s ease; }
+  .switch:checked { background: var(--info); }
+  .switch:checked::after { transform: translateX(16px); }
 
   /* Layers List */
   .layers-list {
@@ -882,6 +878,9 @@
       <button class="icon-btn" data-tool="move" title="Сдвиг и размер слоя (перетаскивание / масштаб)">
         <svg viewBox="0 0 24 24"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
       </button>
+      <button class="icon-btn" data-tool="nails" title="Маникюр и кольца">
+        <svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+      </button>
       <button id="playerBtn" class="icon-btn" title="Смотреть видео">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
       </button>
@@ -1029,6 +1028,29 @@
           <button id="adjustDone" class="text-btn primary">Готово</button>
           <span id="adjustScope" class="meta-text"></span>
         </div>
+      </div>
+
+      <!-- Hand Bar -->
+      <div id="handBar" class="draw-bar">
+        <div id="handTop" class="draw-row"></div>
+        <div id="handHint" class="meta-text" style="padding:4px 0;"></div>
+        <div id="handPictures" class="draw-row"></div>
+        <div id="handPolish" class="draw-row">
+          <input id="handColor" type="color" title="Любой цвет" aria-label="Любой цвет лака">
+          <div id="handPalette" class="draw-row" style="gap:4px;"></div>
+        </div>
+        <div id="handActions" class="draw-row"></div>
+        <div id="handSliders" class="draw-row">
+          <label class="draw-slider">Размер <input id="handSize" type="range" min="60" max="160" value="100"><strong id="handSizeVal"></strong></label>
+          <label class="draw-slider">Длина <input id="handLength" type="range" min="70" max="240" value="100"><strong id="handLengthVal"></strong></label>
+          <label class="draw-slider">Поворот <input id="handTurn" type="range" min="-45" max="45" value="0"><strong id="handTurnVal"></strong></label>
+        </div>
+        <div id="handFingers" class="draw-row"></div>
+        <div id="handRings" class="draw-row"></div>
+        <input id="handCamera" type="file" accept="image/*" capture="environment">
+        <input id="handPhotoFile" type="file" accept="image/*">
+        <input id="handPictureFile" type="file" accept="image/*">
+        <input id="handRingFile" type="file" accept="image/*">
       </div>
 
       <!-- Transform Bar -->
@@ -1179,82 +1201,60 @@
 <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="modal">
     <div class="modal-head">
-      <h2 id="settingsTitle" class="modal-title">Настройки и хромакей</h2>
+      <h2 id="settingsTitle" class="modal-title">Настройки</h2>
       <button id="closeSettingsBtn" class="icon-btn" title="Закрыть">
         <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
+    <p class="set-info"><span id="infoName"></span> · <span id="infoFormat"></span> · <span id="infoDims"></span></p>
 
-    <div class="info-grid">
-      <div class="info-cell">
-        <span>Активный слой</span>
-        <strong id="infoName">demo_layer.png</strong>
+    <div class="set-group">
+      <h3>Кисть и края</h3>
+      <div class="set-row">
+        <label for="brushSizeRange">Размер ластика, px</label>
+        <span class="stepper"><button type="button" data-step="-2" aria-label="Меньше">−</button><input id="brushSizeRange" type="number" inputmode="numeric" min="4" max="150" value="28"><button type="button" data-step="2" aria-label="Больше">+</button></span>
       </div>
-      <div class="info-cell">
-        <span>Формат</span>
-        <strong id="infoFormat">PNG (image/png)</strong>
-      </div>
-      <div class="info-cell">
-        <span>Размер сцены</span>
-        <strong id="infoDims">900 × 600 px</strong>
-      </div>
-      <div class="info-cell">
-        <span>Прозрачность (α)</span>
-        <strong id="infoAlpha">Активна (PNG)</strong>
+      <div class="set-row">
+        <label for="featherRange">Мягкость края выреза, px</label>
+        <span class="stepper"><button type="button" data-step="-1" aria-label="Меньше">−</button><input id="featherRange" type="number" inputmode="numeric" min="0" max="16" value="1"><button type="button" data-step="1" aria-label="Больше">+</button></span>
       </div>
     </div>
 
-    <!-- Live Chroma Key for Video -->
-    <div style="border:1px solid var(--border);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface-2);">
-      <div class="setting-inline">
-        <label for="chromaToggle" style="font-size:12px;font-weight:600;">Хромакей (удаление цвета видео)</label>
-        <input id="chromaToggle" type="checkbox">
+    <div class="set-group">
+      <h3>Палочка и хромакей</h3>
+      <div class="set-row">
+        <label for="wandTolRange">Допуск цвета</label>
+        <span class="stepper"><button type="button" data-step="-2" aria-label="Меньше">−</button><input id="wandTolRange" type="number" inputmode="numeric" min="0" max="150" value="42"><button type="button" data-step="2" aria-label="Больше">+</button></span>
       </div>
-      <div class="setting-inline">
-        <span style="font-size:12px;color:var(--muted);">Удаляемый цвет</span>
-        <input id="chromaColor" type="color" value="#00ff00" style="width:44px;height:26px;border:1px solid #333;background:transparent;border-radius:6px;cursor:pointer;">
+      <div class="set-row" data-video-only>
+        <label for="chromaToggle">Хромакей для видео</label>
+        <input id="chromaToggle" type="checkbox" class="switch">
       </div>
-      <div class="setting-label">
-        <span>Допуск хромакея / палочки</span>
-        <strong id="wandTolVal">42</strong>
+      <div class="set-row" data-video-only>
+        <label for="chromaColor">Удаляемый цвет</label>
+        <input id="chromaColor" type="color" value="#00ff00" class="set-color">
       </div>
-      <input id="wandTolRange" type="range" min="0" max="150" value="42">
     </div>
 
-    <div class="setting-row">
-      <div class="setting-label">
-        <span>Размер кисти (ластик / восстановление)</span>
-        <strong id="brushSizeVal">28 px</strong>
+    <div class="set-group">
+      <h3>Общее</h3>
+      <div class="set-row">
+        <label for="autoConvertToggle">JPG и WEBP сразу в PNG</label>
+        <input id="autoConvertToggle" type="checkbox" class="switch">
       </div>
-      <input id="brushSizeRange" type="range" min="4" max="150" value="28">
-    </div>
-
-    <div class="setting-row">
-      <div class="setting-label">
-        <span>Смягчение края выреза (feather)</span>
-        <strong id="featherVal">1 px</strong>
+      <div class="set-row">
+        <label for="customBgColor">Цвет своей подложки</label>
+        <input id="customBgColor" type="color" value="#facc15" class="set-color">
       </div>
-      <input id="featherRange" type="range" min="0" max="16" value="1">
     </div>
 
-    <div class="setting-inline">
-      <label for="autoConvertToggle">Авто-конвертация JPG/WEBP в PNG</label>
-      <input id="autoConvertToggle" type="checkbox">
-    </div>
-
-    <div class="setting-inline">
-      <label for="customBgColor">Цвет жёлтой / своей подложки</label>
-      <input id="customBgColor" type="color" value="#facc15" style="width:44px;height:26px;border:1px solid #333;background:transparent;border-radius:6px;cursor:pointer;">
-    </div>
-
-    <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid var(--border);">
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button id="exportCompositeBtn" class="text-btn" style="flex:1;">Все слои (.PNG)</button>
-        <button id="exportPngModalBtn" class="text-btn primary" style="flex:1;">Слой (.PNG)</button>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button id="settingsGifBtn" class="text-btn" style="flex:1;">Скачать .GIF</button>
-        <button id="settingsVideoBtn" class="text-btn" style="flex:1;">Скачать видео</button>
+    <div class="set-group">
+      <h3>Сохранить</h3>
+      <div class="set-save">
+        <button id="exportCompositeBtn" class="text-btn">Все слои</button>
+        <button id="exportPngModalBtn" class="text-btn">Слой</button>
+        <button id="settingsGifBtn" class="text-btn">GIF</button>
+        <button id="settingsVideoBtn" class="text-btn">Видео</button>
       </div>
     </div>
   </div>
@@ -2144,6 +2144,7 @@
     layer.el.style.mixBlendMode = layer.blend || 'normal';
     layer.el.style.display = layer.visible ? 'block' : 'none';
     layer.el.style.transform = getLayerTransformCss(layer);
+    followHand(layer);
   }
 
   function fitToStage() {
@@ -2229,13 +2230,6 @@
         : layer.type === 'color'
           ? `Цвет (${layer.color})`
           : `${(layer.mime || 'PNG').replace('image/', '').toUpperCase()}`;
-    document.getElementById('infoAlpha').textContent = layer.isVideo
-      ? (layer.chromaEnabled ? 'Маска + хромакей' : 'Живая маска')
-      : layer.isGifAnimated
-        ? 'Живая маска (анимация)'
-        : layer.isPng
-          ? 'Активна (PNG RGBA)'
-          : 'Нет (нужна конвертация)';
 
     if (layer.isVideo) {
       formatBadge.className = 'status-pill is-video';
@@ -2282,14 +2276,12 @@
     document.getElementById('modalOpacityVal').textContent = `${opPct}%`;
 
     document.getElementById('chromaToggle').checked = Boolean(layer.chromaEnabled);
-    document.getElementById('chromaToggle').disabled = !layer.isVideo;
+    document.querySelectorAll('[data-video-only]').forEach(row => { row.style.display = layer.isVideo ? '' : 'none'; });
     if (layer.isVideo) {
       document.getElementById('chromaColor').value = layer.chromaColor || '#00ff00';
       document.getElementById('wandTolRange').value = String(layer.chromaTol);
-      document.getElementById('wandTolVal').textContent = String(layer.chromaTol);
     } else {
       document.getElementById('wandTolRange').value = String(state.wandTol);
-      document.getElementById('wandTolVal').textContent = String(state.wandTol);
     }
 
     undoBtn.disabled = !layer.undoStack || layer.undoStack.length === 0;
@@ -2412,10 +2404,14 @@
     if (removed.isVideo) {
       try { removed.videoEl.pause(); URL.revokeObjectURL(removed.objectUrl); } catch {}
     }
-    state.layers.splice(idx, 1);
-    if (state.activeLayerId === id) {
-      state.activeLayerId = state.layers[Math.min(idx, state.layers.length - 1)].id;
+    // Nails and rings go away together with their photo
+    const rest = state.layers.filter(l => l !== removed && l.attachedTo !== removed);
+    if (!rest.length) return;
+    state.layers = rest;
+    if (!rest.some(l => l.id === state.activeLayerId)) {
+      state.activeLayerId = (rest.includes(removed.attachedTo) ? removed.attachedTo : rest[Math.min(idx, rest.length - 1)]).id;
     }
+    if (state.tool === 'nails') openHand();
     syncStageLayersDOM();
     updateStatusAndInfo();
     renderLayersModalList();
@@ -2443,7 +2439,7 @@
 
   function setLayerScale(layer, newScale) {
     if (!layer) return;
-    const clamped = Math.max(0.1, Math.min(4.0, newScale));
+    const clamped = Math.max(layer.handPart ? 0.01 : 0.1, Math.min(4.0, newScale));
     const cx = layer.x + (layer.width * layer.scale) / 2;
     const cy = layer.y + (layer.height * layer.scale) / 2;
     layer.scale = clamped;
@@ -2582,7 +2578,7 @@
   }
 
   // Load a picture, GIF or video by link. A link to a page gives the main picture of the page.
-  async function loadLinkAsLayer(link) {
+  async function loadLinkAsLayer(link, use = null) {
     let url;
     try {
       if (/\s/.test(link)) throw 0;
@@ -2613,7 +2609,7 @@
         toast('По ссылке не картинка и не видео');
         return false;
       }
-      await loadFileAsLayer(file, 'top');
+      if (use) await use(file); else await loadFileAsLayer(file, 'top');
       return true;
     } catch {
       toast('Этот сайт не даёт брать картинку. Скачай её и открой файлом');
@@ -2814,7 +2810,7 @@
   });
 
   // Load image / GIF / Video file
-  async function loadFileAsLayer(file, position = 'top') {
+  async function loadFileAsLayer(file, position = 'top', onReady = null) {
     settle();
     if (!file) return;
     const fmt = await detectMediaFormat(file);
@@ -2906,6 +2902,7 @@
         else if (!fmt.isPng && state.autoConvert) convertActiveToPng();
         else if (!fmt.isPng) toast('Открыт не PNG — нажмите «Конвертировать в PNG»');
         else toast(`Добавлен PNG слой «${file.name}»`);
+        if (onReady && !fmt.isGif) onReady(newLayer);
       };
       img.src = dataUrl;
     };
@@ -3091,6 +3088,8 @@
     const hasReadySel = state.selection && (
       (state.selection.type === 'polygon' && state.selection.points.length >= 2) || state.selection.closed
     );
+    drawNailOutlines(overlayCtx, invZoom);
+    handBar.classList.toggle('show', state.tool === 'nails');
     retouchBar.classList.toggle('show', state.tool === 'retouch');
     adjustBar.classList.toggle('show', state.tool === 'adjust');
     const choosing = Boolean(hasReadySel) && state.tool !== 'adjust';
@@ -4616,6 +4615,619 @@
   }
   updateTextFonts();
 
+  // ---- Hand: manicure and rings on a photo ----
+  const NAIL_W = 240, NAIL_BM_W = 260, NAIL_BM_H = 900, NAIL_MID = 130, NAIL_BASE = 890, NAIL_OVER = 1.1;
+  const NAIL_SHAPES = [['oval', 'Овал'], ['square', 'Квадрат'], ['almond', 'Миндаль']];
+  const POLISH = ['#b71c1c', '#e53935', '#c2185b', '#f48fb1', '#f8d7da', '#e8c4a8', '#ffffff', '#111111', '#6a1b4d', '#7e57c2', '#1e3a8a', '#4fc3f7', '#1b7f5c', '#d4af37', '#b0b7c3'];
+  // label, joint at the palm, next joint, knuckle pairs beside the finger, width to length
+  const RING_FINGERS = {
+    thumb: ['Большой', 2, 3, [], 0.55], index: ['Указательный', 5, 6, [[5, 9]], 0.42], middle: ['Средний', 9, 10, [[5, 9], [9, 13]], 0.42],
+    ring: ['Безымянный', 13, 14, [[9, 13], [13, 17]], 0.42], pinky: ['Мизинец', 17, 18, [[13, 17]], 0.42],
+  };
+  const FINGERTIPS = [4, 8, 12, 16, 20];
+  const hand = {
+    photo: null, spots: [], landmarks: null, tab: 'nails', folded: false, busy: '', run: 0,
+    shape: 'oval', gloss: true, color: null, pictures: [], picture: null, rings: null, ringId: null, finger: 'ring',
+    grabbed: null, last: null, moved: false, placing: false,
+  };
+  const handBar = document.getElementById('handBar');
+  const handEl = (id) => document.getElementById(id);
+  const isHandPhoto = (l) => Boolean(l) && l.type === 'raster' && !l.isDrawing && !l.isText && !l.handPart && l.name !== 'Слой 1';
+  const handPhoto = () => (hand.photo && state.layers.includes(hand.photo) ? hand.photo : null);
+  const chosenSpots = () => hand.spots.filter(s => s.selected);
+
+  let handWorker = null, handJob = 0;
+  const handJobs = new Map();
+  function askHandWorker(kind, img, extra = {}) {
+    if (!handWorker) {
+      handWorker = new Worker('hand/worker.js');
+      handWorker.onmessage = ({ data }) => {
+        const job = handJobs.get(data.id);
+        handJobs.delete(data.id);
+        if (data.error) job.reject(new Error(data.error)); else job.resolve(data.result);
+      };
+      handWorker.onerror = () => {
+        handJobs.forEach(job => job.reject(new Error('worker')));
+        handJobs.clear();
+        handWorker = null;
+      };
+    }
+    return new Promise((resolve, reject) => {
+      const id = ++handJob;
+      handJobs.set(id, { resolve, reject });
+      handWorker.postMessage({ id, kind, px: img.data, w: img.width, h: img.height, ...extra }, [img.data.buffer]);
+    });
+  }
+
+  function shrunkCanvas(source, w, h, side) {
+    const k = Math.min(1, side / Math.max(w, h)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, c.width, c.height);
+    return c;
+  }
+  const canvasPixels = (c) => c.getContext('2d').getImageData(0, 0, c.width, c.height);
+
+  /** The tool is chosen: takes the current photo unless there is one already. */
+  function openHand() {
+    if (!handPhoto()) {
+      Object.assign(hand, { photo: null, spots: [], landmarks: null, folded: false });
+      const active = getActiveLayer();
+      const photo = isHandPhoto(active) ? active : state.layers.slice().reverse().find(isHandPhoto);
+      if (photo) { searchNails(photo); return; }
+    }
+    updateHandBar();
+  }
+
+  async function searchNails(photo) {
+    hand.spots.forEach(dropNail);
+    const run = ++hand.run;
+    Object.assign(hand, { photo, spots: [], landmarks: null, folded: false, tab: 'nails', busy: 'Ищу ногти…' });
+    updateHandBar();
+    renderOverlay();
+    const small = shrunkCanvas(photo.canvas, photo.width, photo.height, 1100), k = small.width / photo.width;
+    let nails = [];
+    try {
+      nails = await askHandWorker('nails', canvasPixels(small));
+    } catch {
+      if (run === hand.run) { hand.busy = ''; updateHandBar(); toast('Поиск ногтей не загрузился — проверь интернет'); }
+      return;
+    }
+    if (run !== hand.run) return;
+    hand.busy = '';
+    hand.spots = nails.map(n => newSpot({ cx: n.cx / k, cy: n.cy / k, angle: n.angle, length: n.length / k, width: n.width / k }));
+    updateHandBar();
+    renderOverlay();
+    toast(nails.length ? `Ногтей найдено: ${nails.length}. Выбери цвет или картинку` : 'Ногти не нашлись — тапни по каждому');
+  }
+
+  const newSpot = (nail, manual = false) => ({ nail, manual, selected: true, size: 1, length: 1, turn: 0, design: null, layer: null });
+
+  let handFinder = null;
+  /** Finger joints of the photo; the library is loaded only when a ring needs it. */
+  async function findLandmarks(photo) {
+    if (hand.landmarks) return hand.landmarks;
+    hand.busy = 'Ищу пальцы…';
+    updateHandBar();
+    try {
+      const base = new URL('hand/', location.href).href;
+      handFinder = handFinder || import(base + 'vision_bundle.mjs').then(v => v.HandLandmarker.createFromOptions(
+        { wasmLoaderPath: base + 'vision_wasm_internal.js', wasmBinaryPath: base + 'vision_wasm_internal.wasm' },
+        { baseOptions: { modelAssetPath: base + 'hand.task', delegate: 'CPU' }, numHands: 2, minHandDetectionConfidence: 0.4, runningMode: 'IMAGE' },
+      ));
+      const finder = await handFinder;
+      const seen = finder.detect(shrunkCanvas(photo.canvas, photo.width, photo.height, 1100)).landmarks;
+      if (photo === hand.photo) hand.landmarks = seen.map(points => points.map(p => ({ x: p.x * photo.width, y: p.y * photo.height })));
+    } catch {
+      handFinder = null;
+      toast('Поиск пальцев не загрузился — проверь интернет');
+    }
+    hand.busy = '';
+    updateHandBar();
+    return hand.landmarks || [];
+  }
+
+  // Geometry
+  function layerToStagePt(p, l) {
+    const rad = ((l.rotation || 0) * Math.PI) / 180, c = Math.cos(rad), s = Math.sin(rad);
+    const x = (p.x - l.width / 2) * l.scale * (l.flipX ? -1 : 1), y = (p.y - l.height / 2) * l.scale * (l.flipY ? -1 : 1);
+    return { x: l.x + l.width * l.scale / 2 + x * c - y * s, y: l.y + l.height * l.scale / 2 + x * s + y * c };
+  }
+
+  /** Where the nail bitmap lies on the stage. It grows from the middle with the size and from the cuticle with the length. */
+  function nailPlace(spot) {
+    const base = handPhoto(), n = spot.nail;
+    if (!base) return null;
+    const angle = n.angle + spot.turn * Math.PI / 180, dx = Math.cos(angle), dy = Math.sin(angle), half = n.length * NAIL_OVER * spot.size / 2;
+    const mid = layerToStagePt({ x: n.cx, y: n.cy }, base), back = layerToStagePt({ x: n.cx - dx, y: n.cy - dy }, base);
+    const root = layerToStagePt({ x: n.cx - dx * half, y: n.cy - dy * half }, base);
+    const rot = Math.atan2(mid.y - back.y, mid.x - back.x) + Math.PI / 2, scale = n.width * NAIL_OVER * spot.size * base.scale / NAIL_W;
+    const down = (NAIL_BASE - NAIL_BM_H / 2) * scale;
+    return {
+      scale, rotation: rot * 180 / Math.PI, cx: root.x + Math.sin(rot) * down, cy: root.y - Math.cos(rot) * down,
+      length: Math.max(80, Math.min(NAIL_BM_H - 20, NAIL_W * n.length * spot.length / Math.max(1, n.width))),
+    };
+  }
+
+  function traceNail(ctx, shape, length) {
+    const l = NAIL_MID - NAIL_W / 2, r = NAIL_MID + NAIL_W / 2, b = NAIL_BASE, t = b - length, m = NAIL_MID, round = Math.min(NAIL_W * 0.42, length * 0.4);
+    ctx.beginPath();
+    ctx.moveTo(l, b - round);
+    if (shape === 'oval') {
+      const top = Math.min(NAIL_W * 0.5, length * 0.45);
+      ctx.lineTo(l, t + top);
+      ctx.bezierCurveTo(l, t + top * 0.4, l + NAIL_W * 0.2, t, m, t);
+      ctx.bezierCurveTo(r - NAIL_W * 0.2, t, r, t + top * 0.4, r, t + top);
+    } else if (shape === 'square') {
+      const c = Math.min(NAIL_W * 0.12, length * 0.2);
+      ctx.lineTo(l, t + c); ctx.quadraticCurveTo(l, t, l + c, t);
+      ctx.lineTo(r - c, t); ctx.quadraticCurveTo(r, t, r, t + c);
+    } else {
+      const top = Math.min(NAIL_W * 0.95, length * 0.62);
+      ctx.lineTo(l, t + top);
+      ctx.bezierCurveTo(l, t + top * 0.5, m - NAIL_W * 0.17, t, m, t);
+      ctx.bezierCurveTo(m + NAIL_W * 0.17, t, r, t + top * 0.5, r, t + top);
+    }
+    ctx.lineTo(r, b - round);
+    ctx.bezierCurveTo(r, b - round * 0.35, r - NAIL_W * 0.22, b, m, b);
+    ctx.bezierCurveTo(l + NAIL_W * 0.22, b, l, b - round * 0.35, l, b - round);
+    ctx.closePath();
+  }
+
+  function isSticker(pic) {
+    const d = canvasPixels(pic).data, w = pic.width, h = pic.height;
+    return [0, w - 1, (h - 1) * w, h * w - 1].filter(p => d[p * 4 + 3] < 40).length >= 2;
+  }
+
+  function paintNail(ctx, design, length) {
+    const x = NAIL_MID - NAIL_W / 2, y = NAIL_BASE - length;
+    ctx.clearRect(0, 0, NAIL_BM_W, NAIL_BM_H);
+    ctx.save();
+    if (design.color) { ctx.fillStyle = design.color; ctx.fillRect(0, 0, NAIL_BM_W, NAIL_BM_H); }
+    const pic = design.picture;
+    if (pic) {
+      // A sticker is shown whole, a full picture covers the nail
+      const sx = NAIL_W / pic.width, sy = length / pic.height, k = isSticker(pic) ? Math.min(sx, sy) * 0.86 : Math.max(sx, sy);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(pic, NAIL_MID - pic.width * k / 2, y + length / 2 - pic.height * k / 2, pic.width * k, pic.height * k);
+    }
+    if (hand.gloss) {
+      // Darker sides and a soft streak of light, only over what is painted
+      ctx.globalCompositeOperation = 'source-atop';
+      let g = ctx.createLinearGradient(x, 0, x + NAIL_W, 0);
+      [[0, 0.35], [0.14, 0.08], [0.3, 0], [0.66, 0], [0.85, 0.12], [1, 0.4]].forEach(([at, a]) => g.addColorStop(at, `rgba(0,0,0,${a})`));
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, NAIL_W, length);
+      const l = x + NAIL_W * 0.2, r = x + NAIL_W * 0.46, t = y + length * 0.16, b = NAIL_BASE - length * 0.26, c = Math.min((r - l) / 2, (b - t) / 2);
+      g = ctx.createLinearGradient(l, 0, r, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(l + c, t); ctx.arcTo(r, t, r, b, c); ctx.arcTo(r, b, l, b, c); ctx.arcTo(l, b, l, t, c); ctx.arcTo(l, t, r, t, c);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = '#000';
+    traceNail(ctx, hand.shape, length);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Layers that belong to the photo
+  function attachToPhoto(layer) {
+    let at = state.layers.indexOf(hand.photo);
+    state.layers.forEach((l, i) => { if (l.attachedTo === hand.photo) at = Math.max(at, i); });
+    layer.attachedTo = hand.photo;
+    state.layers.splice(at + 1, 0, layer);
+  }
+
+  function detachPart(layer) {
+    const i = state.layers.indexOf(layer);
+    if (i < 0) return;
+    state.layers.splice(i, 1);
+    if (state.activeLayerId === layer.id) state.activeLayerId = (handPhoto() || state.layers[state.layers.length - 1]).id;
+  }
+
+  function dropNail(spot) {
+    if (spot.layer) detachPart(spot.layer);
+    spot.layer = spot.design = null;
+  }
+
+  function handLayersChanged() {
+    syncStageLayersDOM();
+    updateStatusAndInfo();
+    renderLayersModalList();
+    renderOverlay();
+  }
+
+  function movePart(layer, cx, cy, scale, rotation) {
+    layer.scale = scale;
+    layer.x = cx - layer.width * scale / 2;
+    layer.y = cy - layer.height * scale / 2;
+    layer.rotation = normalizeAngle(rotation);
+    hand.placing = true;
+    updateLayerTransformDOM(layer);
+    hand.placing = false;
+  }
+
+  function placeNail(spot) {
+    const at = spot.layer && nailPlace(spot);
+    if (at) movePart(spot.layer, at.cx, at.cy, at.scale, at.rotation);
+  }
+
+  function repaintNails(spots) {
+    if (!handPhoto()) return;
+    let added = false;
+    for (const spot of spots) {
+      if (!spot.design) continue;
+      if (!spot.layer || !state.layers.includes(spot.layer)) {
+        spot.layer = createCanvasLayerObj({ name: `Ноготь ${hand.spots.indexOf(spot) + 1}`, w: NAIL_BM_W, h: NAIL_BM_H });
+        spot.layer.handPart = 'nail';
+        attachToPhoto(spot.layer);
+        added = true;
+      }
+      const { length } = nailPlace(spot);
+      paintNail(spot.layer.ctx, spot.design, length);
+      paintNail(spot.layer.origCtx, spot.design, length);
+      placeNail(spot);
+    }
+    if (added) handLayersChanged();
+  }
+
+  function dressNails(design) {
+    const chosen = chosenSpots();
+    if (!chosen.length) { toast(handPhoto() ? 'Тапни по ногтям, которые красить' : 'Сначала сфоткай руку или открой фото'); return; }
+    chosen.forEach(s => { s.design = design(s.design || {}); });
+    repaintNails(chosen);
+    updateHandBar();
+  }
+
+  function setPolish(color) {
+    hand.color = color;
+    // Polish goes under a sticker and replaces a full picture
+    dressNails(old => ({ color, picture: old.picture && isSticker(old.picture) ? old.picture : null }));
+    updateHandBar();
+  }
+
+  function setNailPicture(pic) {
+    hand.pictures = [pic, ...hand.pictures.filter(p => p !== pic)].slice(0, 8);
+    hand.picture = pic;
+    dressNails(old => ({ color: isSticker(pic) ? old.color : null, picture: pic }));
+    updateHandBar();
+  }
+
+  /** A photo part or the photo itself was moved with another tool. */
+  function followHand(layer) {
+    if (hand.placing) return;
+    if (layer === hand.photo) {
+      hand.spots.forEach(placeNail);
+      state.layers.forEach(l => { if (l.handPart === 'ring' && l.attachedTo === layer) placeRing(l); });
+    } else if (layer.handPart === 'ring' && state.layers.includes(layer.attachedTo)) {
+      rememberRing(layer);
+    } else if (layer.handPart === 'nail' && handPhoto() === layer.attachedTo) {
+      const spot = hand.spots.find(s => s.layer === layer), base = layer.attachedTo;
+      if (!spot) return;
+      const rad = layer.rotation * Math.PI / 180, down = (NAIL_BASE - NAIL_BM_H / 2) * layer.scale;
+      const mx = layer.x + layer.width * layer.scale / 2, my = layer.y + layer.height * layer.scale / 2;
+      const mid = stageToLayerPt({ x: mx, y: my }, base), root = stageToLayerPt({ x: mx - Math.sin(rad) * down, y: my + Math.cos(rad) * down }, base);
+      const d = Math.max(1e-3, Math.hypot(mid.x - root.x, mid.y - root.y)), dx = (mid.x - root.x) / d, dy = (mid.y - root.y) / d;
+      const width = layer.scale * NAIL_W / (NAIL_OVER * spot.size * base.scale), length = width * spot.nail.length / spot.nail.width;
+      const half = length * NAIL_OVER * spot.size / 2;
+      spot.nail = { cx: root.x + dx * half, cy: root.y + dy * half, angle: Math.atan2(dy, dx) - spot.turn * Math.PI / 180, length, width };
+    }
+  }
+
+  // Rings keep their place, size and turn relative to the photo
+  const photoTurn = (p) => ({ rot: (p.rotation || 0) + (p.flipY ? 180 : 0), sign: Boolean(p.flipX) !== Boolean(p.flipY) ? -1 : 1 });
+  function rememberRing(ring) {
+    const base = ring.attachedTo, { rot, sign } = photoTurn(base);
+    ring.onHand = {
+      at: stageToLayerPt({ x: ring.x + ring.width * ring.scale / 2, y: ring.y + ring.height * ring.scale / 2 }, base),
+      k: ring.scale / base.scale, r: (ring.rotation - rot) * sign,
+    };
+  }
+  function placeRing(ring) {
+    const base = ring.attachedTo, { rot, sign } = photoTurn(base), at = layerToStagePt(ring.onHand.at, base);
+    movePart(ring, at.x, at.y, ring.onHand.k * base.scale, rot + ring.onHand.r * sign);
+  }
+
+  function drawRingPicture(metal, gem) {
+    const c = document.createElement('canvas');
+    c.width = 400; c.height = 470;
+    const ctx = c.getContext('2d'), shade = (x0, y0, x1, y1, colors) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      colors.forEach((v, i) => g.addColorStop(i / (colors.length - 1), v));
+      return g;
+    };
+    const circle = (r) => { ctx.beginPath(); ctx.arc(200, 290, r, 0, Math.PI * 2); ctx.stroke(); };
+    ctx.lineWidth = 46; ctx.strokeStyle = shade(20, 120, 380, 460, metal); circle(147);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; circle(124);
+    if (!gem) return c;
+    const path = (points) => { ctx.beginPath(); points.forEach(([x, y, start]) => (start ? ctx.moveTo(200 + x, y) : ctx.lineTo(200 + x, y))); };
+    path([[-78, 80, 1], [-43, 34], [43, 34], [78, 80], [0, 162]]);
+    ctx.closePath();
+    ctx.fillStyle = shade(122, 34, 278, 162, gem); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.stroke();
+    path([[-78, 80, 1], [78, 80], [-27, 80, 1], [0, 162], [27, 80], [-27, 80, 1], [0, 34], [27, 80]]);
+    ctx.stroke();
+    return c;
+  }
+
+  const canvasFrom = (px, w, h) => {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0);
+    return c;
+  };
+  async function makeRing(kind, canvas) {
+    const r = await askHandWorker(kind, canvasPixels(canvas));
+    return r && { id: ++handJob, picture: canvasFrom(r.whole, r.w, r.h), front: canvasFrom(r.front, r.w, r.h), shape: r.shape };
+  }
+
+  async function openRings() {
+    if (hand.rings) return;
+    hand.rings = [];
+    const gold = ['#7a4b0c', '#ffe9a0', '#d79a2b', '#fff6cf', '#a86b14', '#ffd873'], silver = ['#5b6470', '#ffffff', '#aab4c0', '#f4f8fc', '#6d7886', '#dfe6ee'];
+    try {
+      const ready = await Promise.all([[gold, ['#ffffff', '#cfeaff', '#8fc4e8']], [silver, ['#cfe0ff', '#3b6fe0', '#122a78']], [gold, null]]
+        .map(([m, g]) => makeRing('worn', drawRingPicture(m, g))));
+      hand.rings.unshift(...ready);
+    } catch {
+      hand.rings = null;
+      toast('Кольца не загрузились — проверь интернет');
+    }
+    updateHandBar();
+  }
+
+  async function addRingPhoto(file) {
+    hand.busy = 'Вырезаю кольцо…';
+    updateHandBar();
+    let ring = null;
+    try {
+      const pic = await pictureFromFile(file, 900);
+      ring = pic && await makeRing('ring', pic);
+    } catch {}
+    hand.busy = '';
+    updateHandBar();
+    if (!ring) { toast('Не вижу кольца — нужно фото на ровном фоне'); return; }
+    hand.rings = [...(hand.rings || []), ring];
+    putRing(ring);
+  }
+
+  async function putRing(ring) {
+    const base = handPhoto();
+    if (!base) { toast('Сначала сфоткай руку или открой фото'); return; }
+    hand.ringId = ring.id;
+    const [label, a, b, knuckles, ratio] = RING_FINGERS[hand.finger], finger = hand.finger;
+    const points = (await findLandmarks(base))[0];
+    if (base !== handPhoto()) return;
+    const from = points ? points[a] : { x: base.width / 2, y: base.height * 0.55 }, to = points ? points[b] : { x: base.width / 2, y: base.height * 0.45 };
+    const between = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+    const spacing = points && knuckles.length ? knuckles.reduce((s, [p, q]) => s + between(points[p], points[q]), 0) / knuckles.length : 0;
+    const width = points ? Math.max(between(from, to) * ratio, spacing * 0.8) : base.width * 0.16;
+    const { shape } = ring, hole = shape.holeAspect > 0, tilt = hole ? Math.max(0.3, Math.min(1, 0.5 / shape.holeAspect)) : 1;
+    const src = hole ? ring.front : ring.picture, w = src.width, h = Math.max(1, Math.round(src.height * tilt));
+    const old = state.layers.find(l => l.handPart === 'ring' && l.attachedTo === base && l.ringFinger === finger);
+    if (old) detachPart(old);
+    const layer = createCanvasLayerObj({ name: `Кольцо · ${label}`, w, h });
+    [layer.ctx, layer.origCtx].forEach(ctx => { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, 0, 0, w, h); });
+    Object.assign(layer, { handPart: 'ring', ringFinger: finger });
+    attachToPhoto(layer);
+    const scale = width * (hole ? 1.04 : 0.97) / shape.bandWidth * base.scale;
+    const mid = layerToStagePt({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, base), p = layerToStagePt(from, base), q = layerToStagePt(to, base);
+    const ang = Math.atan2(q.y - p.y, q.x - p.x) + Math.PI / 2, dx = (shape.centerX - w / 2) * scale, dy = (shape.pivotY * tilt - h / 2) * scale;
+    movePart(layer, mid.x - (dx * Math.cos(ang) - dy * Math.sin(ang)), mid.y - (dx * Math.sin(ang) + dy * Math.cos(ang)), scale, ang * 180 / Math.PI);
+    rememberRing(layer);
+    state.activeLayerId = layer.id;
+    handLayersChanged();
+    updateHandBar();
+    if (!points) toast('Рука не распознана — подвинь кольцо пальцем');
+  }
+
+  function removeRing() {
+    const ring = state.layers.find(l => l.handPart === 'ring' && l.attachedTo === hand.photo && l.ringFinger === hand.finger);
+    if (!ring) { toast('На этом пальце нет кольца'); return; }
+    detachPart(ring);
+    handLayersChanged();
+  }
+
+  // Touch
+  function handDown(pt) {
+    const base = handPhoto();
+    Object.assign(hand, { grabbed: null, last: pt, moved: false, touching: true });
+    if (!base) return;
+    if (hand.tab === 'ring') {
+      const active = getActiveLayer();
+      if (active && active.handPart === 'ring') hand.grabbed = active;
+      return;
+    }
+    const p = stageToLayerPt(pt, base);
+    hand.grabbed = hand.spots.filter(({ nail: n }) => {
+      const dx = p.x - n.cx, dy = p.y - n.cy, c = Math.cos(n.angle), s = Math.sin(n.angle);
+      return Math.abs(dx * c + dy * s) <= n.length * 0.625 && Math.abs(dy * c - dx * s) <= n.width * 0.625;
+    }).sort((a, b) => Math.hypot(a.nail.cx - p.x, a.nail.cy - p.y) - Math.hypot(b.nail.cx - p.x, b.nail.cy - p.y))[0] || null;
+  }
+
+  function handMove(pt) {
+    const from = hand.last, base = handPhoto(), it = hand.grabbed;
+    hand.last = pt;
+    hand.moved = true;
+    if (!base || !it) return;
+    if (it.handPart) {
+      it.x += pt.x - from.x; it.y += pt.y - from.y;
+      updateLayerTransformDOM(it);
+    } else {
+      const a = stageToLayerPt(from, base), b = stageToLayerPt(pt, base);
+      it.nail = { ...it.nail, cx: it.nail.cx + b.x - a.x, cy: it.nail.cy + b.y - a.y };
+      placeNail(it);
+    }
+    renderOverlay();
+  }
+
+  function handUp(tap) {
+    hand.touching = false;
+    const base = handPhoto(), spot = hand.grabbed;
+    hand.grabbed = null;
+    if (!tap || hand.moved || !base || hand.tab === 'ring' || hand.busy || hand.folded) return;
+    if (spot) {
+      spot.selected = !spot.selected;
+      if (spot.manual && !spot.selected && !spot.layer) hand.spots = hand.spots.filter(s => s !== spot);
+    } else {
+      const p = stageToLayerPt(hand.last, base);
+      if (p.x < 0 || p.y < 0 || p.x > base.width || p.y > base.height) return;
+      const like = hand.spots.slice().sort((a, b) => Math.hypot(a.nail.cx - p.x, a.nail.cy - p.y) - Math.hypot(b.nail.cx - p.x, b.nail.cy - p.y))[0];
+      const side = Math.min(base.width, base.height) * 0.12;
+      hand.spots.push(newSpot(like ? { ...like.nail, cx: p.x, cy: p.y } : { cx: p.x, cy: p.y, angle: -Math.PI / 2, length: side * 1.2, width: side }, true));
+      toast('Добавлен ноготь — двигай пальцем, размер ползунком');
+    }
+    updateHandBar();
+    renderOverlay();
+  }
+
+  function drawNailOutlines(ctx, unit) {
+    if (state.tool !== 'nails' || hand.folded || hand.tab !== 'nails' || !handPhoto()) return;
+    hand.spots.forEach(spot => {
+      const at = nailPlace(spot);
+      ctx.save();
+      ctx.translate(at.cx, at.cy);
+      ctx.rotate(at.rotation * Math.PI / 180);
+      ctx.scale(at.scale, at.scale);
+      ctx.translate(-NAIL_BM_W / 2, -NAIL_BM_H / 2);
+      traceNail(ctx, hand.shape, at.length);
+      ctx.restore();
+      ctx.save();
+      ctx.lineWidth = 3 * unit; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.stroke();
+      ctx.lineWidth = 1.6 * unit; ctx.strokeStyle = spot.selected ? '#38bdf8' : 'rgba(255,255,255,0.75)'; ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  // Panel
+  function pictureFromFile(file, side = 1000) {
+    return new Promise(resolve => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => { URL.revokeObjectURL(url); resolve(shrunkCanvas(img, img.naturalWidth, img.naturalHeight, side)); };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    });
+  }
+  async function useNailFile(file) {
+    const pic = await pictureFromFile(file);
+    if (pic) setNailPicture(pic); else toast('Картинка не открылась');
+  }
+  function pictureFromLayer() {
+    const usable = (l) => l && l !== hand.photo && !l.handPart && l.canvas;
+    for (const l of [getActiveLayer(), ...state.layers.slice().reverse()].filter(usable)) {
+      const box = opaqueBounds(l.canvas);
+      if (!box) continue;
+      const c = document.createElement('canvas');
+      c.width = box.w; c.height = box.h;
+      c.getContext('2d').drawImage(l.canvas, -box.x, -box.y);
+      setNailPicture(shrunkCanvas(c, box.w, box.h, 1000));
+      return;
+    }
+    toast('Добавь картинку отдельным слоем');
+  }
+  const askLink = (use) => { const link = (window.prompt('Ссылка на картинку') || '').trim(); if (link) loadLinkAsLayer(link, use); };
+
+  function handThumbs(row, pictures, isOn, pick) {
+    pictures.forEach(p => {
+      const b = document.createElement('button');
+      b.className = 'hand-thumb' + (isOn(p) ? ' on' : '');
+      b.appendChild(shrunkCanvas(p.picture || p, (p.picture || p).width, (p.picture || p).height, 72));
+      b.addEventListener('click', () => pick(p));
+      row.appendChild(b);
+    });
+  }
+
+  function updateHandBar() {
+    const photo = handPhoto(), open = photo && !hand.folded && !hand.busy, nails = open && hand.tab === 'nails', ring = open && hand.tab === 'ring';
+    const top = [['camera', '📷 Сфоткать']];
+    if (photo) top.unshift(['fold', hand.folded ? 'Показать кнопки' : 'Скрыть']);
+    else top.push(['open', 'Открыть фото']);
+    if (photo && !hand.folded) top.push(['nails', '💅 Ногти'], ['ring', '💍 Кольцо']);
+    chipRow(handEl('handTop'), top, id => id === hand.tab, id => {
+      if (id === 'camera') handEl('handCamera').click();
+      else if (id === 'open') handEl('handPhotoFile').click();
+      else if (id === 'fold') hand.folded = !hand.folded;
+      else { hand.tab = id; if (id === 'ring') openRings(); }
+      updateHandBar();
+      renderOverlay();
+    });
+    const hint = handEl('handHint');
+    hint.textContent = hand.folded ? '' : hand.busy || (!photo ? 'Сфоткай руку тыльной стороной: ногти найдутся сами'
+      : ring ? 'Кольцо двигается пальцем. Размер и поворот — инструмент «Сдвиг»' : '');
+    hint.style.display = hint.textContent ? '' : 'none';
+    ['handPictures', 'handPolish', 'handActions', 'handSliders'].forEach(id => { handEl(id).style.display = nails ? '' : 'none'; });
+    ['handFingers', 'handRings'].forEach(id => { handEl(id).style.display = ring ? '' : 'none'; });
+    if (nails) {
+      const row = handEl('handPictures');
+      chipRow(row, [['file', '🖼 Картинка'], ['link', 'По ссылке'], ['layer', 'Из слоя']], () => false, id => {
+        if (id === 'file') handEl('handPictureFile').click(); else if (id === 'link') askLink(useNailFile); else pictureFromLayer();
+      });
+      handThumbs(row, hand.pictures, p => p === hand.picture, setNailPicture);
+      handEl('handColor').value = hand.color || '#e53935';
+      document.querySelectorAll('#handPalette button').forEach(b => b.classList.toggle('on', b.dataset.color === hand.color));
+      chipRow(handEl('handActions'), [['all', hand.spots.every(s => s.selected) ? 'Снять выбор' : 'Выбрать все'], ...NAIL_SHAPES, ['gloss', 'Блеск'],
+        ['over', 'Перевернуть'], ['clear', 'Стереть лак'], ['again', 'Найти заново']], id => id === hand.shape || (id === 'gloss' && hand.gloss), handAction);
+      const spot = chosenSpots().pop() || newSpot(null);
+      [['Size', spot.size * 100, '%'], ['Length', spot.length * 100, '%'], ['Turn', spot.turn, '°']].forEach(([id, v, unit]) => {
+        handEl(`hand${id}`).value = String(Math.round(v));
+        handEl(`hand${id}Val`).textContent = Math.round(v) + unit;
+      });
+    }
+    if (ring) {
+      chipRow(handEl('handFingers'), Object.entries(RING_FINGERS).map(([id, f]) => [id, f[0]]), id => id === hand.finger, id => { hand.finger = id; updateHandBar(); });
+      const row = handEl('handRings');
+      row.innerHTML = '';
+      handThumbs(row, hand.rings || [], r => r.id === hand.ringId, putRing);
+      const rest = document.createElement('span');
+      rest.className = 'draw-row';
+      chipRow(rest, [['file', '+ Фото кольца'], ['link', 'По ссылке'], ['off', 'Снять']], () => false, id => {
+        if (id === 'file') handEl('handRingFile').click(); else if (id === 'link') askLink(addRingPhoto); else removeRing();
+      });
+      row.appendChild(rest);
+    }
+  }
+
+  function handAction(id) {
+    const chosen = chosenSpots();
+    if (id === 'all') { const on = hand.spots.some(s => !s.selected); hand.spots.forEach(s => { s.selected = on; }); }
+    else if (id === 'gloss') { hand.gloss = !hand.gloss; repaintNails(hand.spots); }
+    else if (id === 'over') chosen.forEach(s => { s.nail = { ...s.nail, angle: s.nail.angle + Math.PI }; placeNail(s); });
+    else if (id === 'clear') { chosen.forEach(dropNail); handLayersChanged(); }
+    else if (id === 'again') { const l = getActiveLayer(); searchNails(isHandPhoto(l) ? l : handPhoto()); return; }
+    else { hand.shape = id; repaintNails(hand.spots); }
+    updateHandBar();
+    renderOverlay();
+  }
+
+  POLISH.forEach(color => {
+    const b = document.createElement('button');
+    b.className = 'draw-color';
+    b.style.background = b.dataset.color = color;
+    b.setAttribute('aria-label', `Лак ${color}`);
+    b.addEventListener('click', () => setPolish(color));
+    handEl('handPalette').appendChild(b);
+  });
+  handEl('handColor').addEventListener('input', (e) => setPolish(e.target.value));
+  [['Size', (s, v) => { s.size = v / 100; }], ['Length', (s, v) => { s.length = v / 100; }], ['Turn', (s, v) => { s.turn = v; }]].forEach(([id, set]) => {
+    handEl(`hand${id}`).addEventListener('input', (e) => {
+      const chosen = chosenSpots();
+      chosen.forEach(s => set(s, Number(e.target.value)));
+      if (id === 'Length') repaintNails(chosen); else chosen.forEach(placeNail);
+      updateHandBar();
+      renderOverlay();
+    });
+  });
+  const onHandFile = (id, use) => handEl(id).addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) use(f); });
+  const openHandPhoto = (file) => loadFileAsLayer(file, 'top', (layer) => { if (state.tool === 'nails') searchNails(layer); });
+  onHandFile('handCamera', openHandPhoto);
+  onHandFile('handPhotoFile', openHandPhoto);
+  onHandFile('handPictureFile', useNailFile);
+  onHandFile('handRingFile', addRingPhoto);
+
   let textPoint = null;
   function askText(pt) {
     textPoint = pt;
@@ -4644,6 +5256,7 @@
       lines.forEach((l, i) => ctx.fillText(l, w / 2, pad + line * (i + 0.5)));
       ctx.restore();
     });
+    layer.isText = true;
     layer.scale = Math.min(state.stageW * 0.1 / size, state.stageW * 0.85 / w, state.stageH * 0.85 / h) / k;
     const lw = layer.width * layer.scale, lh = layer.height * layer.scale;
     layer.x = Math.max(0, Math.min(state.stageW - lw, pt.x - lw / 2));
@@ -4694,6 +5307,7 @@
 
     // Start two-finger gesture (pinch zoom / layer scale + rotate)
     if (activePointers.size === 2) {
+      hand.touching = false;
       if (retouch) cancelRetouch();
       else if (stroke) cancelStroke();
       else if (state.isDrawing) state.selection = null;
@@ -4730,6 +5344,7 @@
     if (['draw', 'shape', 'gradient'].includes(state.tool)) { beginStroke(pt); return; }
     if (state.tool === 'retouch') { beginRetouch(pt); return; }
     if (state.tool === 'adjust') return;
+    if (state.tool === 'nails') { handDown(pt); return; }
     if (state.tool === 'fill') { fillAt(pt); return; }
     if (state.tool === 'pick') { pickColorAt(pt); return; }
     if (state.tool === 'text') { askText(pt); return; }
@@ -4853,6 +5468,7 @@
       return;
     }
 
+    if (hand.touching) { handMove(pt); return; }
     if (retouch) {
       const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
       (events.length ? events : [e]).forEach(ev => moveRetouch(getStagePt(ev)));
@@ -4908,6 +5524,7 @@
       state.dragStartPt = null;
       state.dragStartPos = null;
     }
+    if (hand.touching) { handUp(e && e.type === 'pointerup'); return; }
     if (retouch) { finishRetouch(); return; }
     if (stroke) { finishStroke(); return; }
     if (!state.isDrawing) return;
@@ -4999,6 +5616,7 @@
     }
     if (tool === 'retouch') { state.selection = null; updateRetouchBar(); }
     if (tool === 'adjust') updateAdjustBar();
+    if (tool === 'nails') { state.selection = null; openHand(); }
     if ((tool === 'retouch' || tool === 'adjust') && !isStill(getActiveLayer())) toast(ONLY_STILL);
     document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
     interactionLayer.style.cursor = tool === 'move' ? 'grab' : hasBrushCursor() ? 'none' : 'crosshair';
@@ -5782,6 +6400,11 @@
       "Один палец двигает слой, два меняют размер и поворот."
      ],
      [
+      "[data-tool=\"nails\"]",
+      "Маникюр и кольца",
+      "Сфоткай руку: ногти найдутся сами. Выбери лак или картинку — они лягут на выбранные ногти. Там же кольца на любой палец."
+     ],
+     [
       "[data-tool=\"lasso\"]",
       "Лассо",
       "Обведи объект примерно, с запасом. Лассо само найдёт его и подсветит голубым."
@@ -6031,17 +6654,32 @@
   document.getElementById('wandTolRange').addEventListener('input', (e) => {
     const val = Number(e.target.value);
     state.wandTol = val;
-    document.getElementById('wandTolVal').textContent = String(val);
     const l = getActiveLayer();
     if (l && l.isVideo) l.chromaTol = val;
   });
   document.getElementById('brushSizeRange').addEventListener('input', (e) => {
     state.brushSize = Number(e.target.value);
-    document.getElementById('brushSizeVal').textContent = `${state.brushSize} px`;
   });
   document.getElementById('featherRange').addEventListener('input', (e) => {
     state.feather = Number(e.target.value);
-    document.getElementById('featherVal').textContent = `${state.feather} px`;
+  });
+  // − and + around a number; holding a button keeps changing it
+  document.querySelectorAll('.stepper').forEach(box => {
+    const input = box.querySelector('input');
+    const set = (v) => {
+      input.value = String(Math.max(Number(input.min), Math.min(Number(input.max), Math.round(v) || 0)));
+      input.dispatchEvent(new Event('input'));
+    };
+    input.addEventListener('change', () => set(Number(input.value)));
+    box.querySelectorAll('button').forEach(b => {
+      let timer = null, held = false;
+      const step = () => set(Number(input.value) + Number(b.dataset.step));
+      const stop = () => { clearTimeout(timer); timer = null; };
+      const repeat = () => { held = true; step(); timer = setTimeout(repeat, 70); };
+      b.addEventListener('pointerdown', () => { held = false; stop(); timer = setTimeout(repeat, 400); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, stop));
+      b.addEventListener('click', () => { if (!held) step(); });
+    });
   });
   document.getElementById('autoConvertToggle').addEventListener('change', (e) => { state.autoConvert = e.target.checked; });
   document.getElementById('customBgColor').addEventListener('input', (e) => {

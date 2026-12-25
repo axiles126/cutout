@@ -1,6 +1,6 @@
 // Keeps the site working without internet: fresh version when online, the saved one when not.
-const CACHE = 'cutout-v1';
-const FILES = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'cutout-v2';
+const FILES = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png', './hand/worker.js', './hand/nails.bin'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
