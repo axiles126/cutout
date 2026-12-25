@@ -468,6 +468,11 @@
   .quick-pick button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .quick-pick button.on { border-color: var(--info); color: var(--info); }
   .quick-pick button:disabled { opacity: 0.35; cursor: default; }
+  .cut-line { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 12px; color: var(--muted); }
+  .cut-line span { width: 88px; }
+  .cut-line input[type="range"] { flex: 1; width: auto; min-width: 140px; }
+  .cut-line strong { width: 40px; color: var(--text); }
+  [data-tool], [data-quick] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   .hand-thumb { width: 36px; height: 36px; padding: 2px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); }
   .hand-thumb.on { border-color: var(--info); }
   .hand-thumb canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -994,6 +999,16 @@
         </div>
       </div>
 
+      <!-- Cutting tools: eraser, restoring brush, wand, selections -->
+      <div id="cutBar" class="draw-bar foldable">
+        <button class="fold-btn" title="Спрятать панель" aria-label="Спрятать панель"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+        <label id="cutSizeBox" class="cut-line"><span>Толщина</span><input id="cutSize" type="range" min="4" max="150"><strong id="cutSizeVal"></strong></label>
+        <label id="cutSoftBox" class="cut-line"><span>Мягкость</span><input id="cutSoft" type="range" min="0" max="100"><strong id="cutSoftVal"></strong></label>
+        <label id="cutTolBox" class="cut-line"><span>Допуск цвета</span><input id="cutTol" type="range" min="0" max="150"><strong id="cutTolVal"></strong></label>
+        <label id="cutFeatherBox" class="cut-line"><span>Край выреза</span><input id="cutFeather" type="range" min="0" max="16"><strong id="cutFeatherVal"></strong></label>
+        <div id="cutSmart" class="draw-row"></div>
+      </div>
+
       <!-- Retouch Bar -->
       <div id="retouchBar" class="draw-bar foldable">
         <button class="fold-btn" title="Спрятать панель" aria-label="Спрятать панель"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
@@ -1410,6 +1425,7 @@
     panY: 0,
     draw: { color: '#ef4444', size: 10, opacity: 1, kind: 'pen', shape: 'line', filled: false, dashed: false, even: false, mirror: false, smoothing: 0.25, color2: '#2563eb', radial: false, fadeOut: false },
     brushSize: 28,
+    brushSoft: 0,
     wandTol: 42,
     feather: 1,
     autoConvert: false,
@@ -3080,6 +3096,7 @@
     handBar.classList.toggle('show', state.tool === 'nails');
     retouchBar.classList.toggle('show', state.tool === 'retouch');
     adjustBar.classList.toggle('show', state.tool === 'adjust');
+    updateCutBar(Boolean(hasReadySel));
     const choosing = Boolean(hasReadySel) && state.tool !== 'adjust';
     selectionBar.classList.toggle('show', choosing);
     drawBar.classList.toggle('show', DRAW_TOOLS.includes(state.tool));
@@ -3535,7 +3552,24 @@
     const r = size / 2;
     const isMask = layer.isGifAnimated || layer.isVideo;
 
-    if (state.tool === 'eraser') {
+    if (state.tool === 'eraser' && state.brushSoft > 0) {
+      // Many faint dabs: the edge fades out, the middle is erased whole
+      const g = targetCtx.createRadialGradient(0, 0, r * (1 - state.brushSoft / 100) * 0.9, 0, 0, r);
+      g.addColorStop(0, 'rgba(0,0,0,0.5)');
+      g.addColorStop(0.5, 'rgba(0,0,0,0.12)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      targetCtx.save();
+      targetCtx.globalCompositeOperation = 'destination-out';
+      targetCtx.fillStyle = g;
+      const base = targetCtx.getTransform(), n = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / Math.max(1, r * 0.12)));
+      for (let i = 1; i <= n; i++) {
+        targetCtx.setTransform(base);
+        targetCtx.translate(from.x + (to.x - from.x) * i / n, from.y + (to.y - from.y) * i / n);
+        targetCtx.fillRect(-r, -r, size, size);
+      }
+      targetCtx.restore();
+      if (isMask) layer.hasCustomMask = true;
+    } else if (state.tool === 'eraser') {
       targetCtx.save();
       targetCtx.globalCompositeOperation = 'destination-out';
       targetCtx.lineCap = 'round';
@@ -5611,12 +5645,59 @@
     }
     updatePanelTab();
   }
-  function pressTool(tool) {
-    const same = tool === state.tool;
+  /** A tap takes the tool, one more tap or holding the button opens its settings. */
+  function pressTool(tool, held = false) {
+    const same = tool === state.tool, folded = stageWrap.classList.contains('panels-folded');
     setViewOpen(false);
-    setPanelOpen(!same || stageWrap.classList.contains('panels-folded'));
+    // Correcting a photo is nothing but its panel
+    setPanelOpen(held || (same ? folded : tool === 'adjust'));
     if (!same) setTool(tool);
+    if (held && tool === 'nails' && hand.folded) { hand.folded = false; updateHandBar(); renderOverlay(); }
   }
+
+  function onHold(el, action) {
+    let timer = null, from = null, held = false;
+    const stop = () => { clearTimeout(timer); timer = null; };
+    el.addEventListener('pointerdown', (e) => {
+      held = false;
+      from = e;
+      stop();
+      timer = setTimeout(() => { held = true; if (navigator.vibrate) navigator.vibrate(15); action(); }, 450);
+    });
+    el.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 10) stop(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => el.addEventListener(t, stop));
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    // The click that ends a hold is not a tap
+    el.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); setRailOpen(false); } }, true);
+  }
+
+  // Settings of the cutting tools
+  function updateCutBar(selected) {
+    const t = state.tool, brush = t === 'eraser' || t === 'restore', select = ['lasso', 'polygon', 'rect', 'ellipse'].includes(t);
+    document.getElementById('cutBar').classList.toggle('show', brush || t === 'wand' || (select && !selected));
+    const show = { cutSize: brush, cutSoft: t === 'eraser', cutTol: t === 'wand' || (t === 'lasso' && smartLasso), cutFeather: select };
+    const value = { cutSize: state.brushSize, cutSoft: state.brushSoft, cutTol: state.wandTol, cutFeather: state.feather };
+    Object.keys(show).forEach(id => {
+      document.getElementById(`${id}Box`).style.display = show[id] ? '' : 'none';
+      document.getElementById(id).value = String(value[id]);
+      document.getElementById(`${id}Val`).textContent = value[id] + ({ cutSoft: '%', cutFeather: ' px' }[id] || '');
+    });
+    const row = document.getElementById('cutSmart');
+    row.style.display = t === 'lasso' ? '' : 'none';
+    if (row.dataset.on !== String(smartLasso)) {
+      row.dataset.on = String(smartLasso);
+      chipRow(row, [['yes', 'Только объект'], ['no', 'Вся область']], id => (id === 'yes') === smartLasso, id => { smartLasso = id === 'yes'; renderOverlay(); });
+    }
+  }
+  [['cutSize', 'brushSizeRange', 'brushSize'], ['cutSoft', '', 'brushSoft'], ['cutTol', 'wandTolRange', 'wandTol'], ['cutFeather', 'featherRange', 'feather']].forEach(([id, twin, key]) => {
+    document.getElementById(id).addEventListener('input', (e) => {
+      state[key] = Number(e.target.value);
+      if (twin) document.getElementById(twin).value = e.target.value;
+      const l = getActiveLayer();
+      if (key === 'wandTol' && l && l.isVideo) l.chromaTol = state.wandTol;
+      renderOverlay();
+    });
+  });
   panelTab.addEventListener('click', () => setPanelOpen(true));
   document.querySelectorAll('.fold-btn').forEach(b => b.addEventListener('click', () => setPanelOpen(false)));
   document.getElementById('viewBtn').addEventListener('click', () => setViewOpen(!viewOpen));
@@ -5647,6 +5728,7 @@
       b.dataset.quick = id;
       b.title = from.title;
       b.innerHTML = from.innerHTML;
+      if (from.dataset.tool) onHold(b, () => pressTool(id, true));
       b.addEventListener('click', () => { from.click(); setRailOpen(false); });
       bar.appendChild(b);
     });
@@ -5673,6 +5755,7 @@
 
   // Tools
   document.querySelectorAll('[data-tool]').forEach(btn => {
+    onHold(btn, () => pressTool(btn.dataset.tool, true));
     btn.addEventListener('click', () => pressTool(btn.dataset.tool));
   });
   function showRailIcon() {
@@ -6690,7 +6773,7 @@
      [
       "",
       "Свои кнопки",
-      "До шести любимых инструментов. Выбираются в настройках, порядок — в каком нажимал. Тап по выбранной кнопке прячет и показывает панель инструмента."
+      "До шести любимых инструментов. Выбираются в настройках, порядок — в каком нажимал. Зажми кнопку или тапни второй раз — откроются настройки инструмента."
      ],
      [
       "#viewBtn",
@@ -6700,7 +6783,7 @@
      [
       "",
       "Панель инструмента",
-      "Прячется, когда трогаешь картинку. Вернуть: тапни по язычку внизу."
+      "Толщина, цвет и другие настройки. Открыть: зажми кнопку инструмента или тапни по язычку внизу. Прячется, когда трогаешь картинку."
      ],
      [
       "",
