@@ -476,6 +476,9 @@
   .quick-pick button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .quick-pick button.on { border-color: var(--info); color: var(--info); }
   .quick-pick button:disabled { opacity: 0.35; cursor: default; }
+  .fx-row { display: flex; gap: 6px; }
+  .fx-row select { min-width: 0; height: 38px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: #1c1c1c; color: var(--text); font: inherit; font-size: 13px; }
+  #fxSelect { flex: 1; }
   .cut-line { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 12px; color: var(--muted); }
   .cut-line span { width: 88px; }
   .cut-line input[type="range"] { flex: 1; width: auto; min-width: 140px; }
@@ -886,6 +889,9 @@
       <button id="playerBtn" class="icon-btn" title="Смотреть видео">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
       </button>
+      <button id="pdfBtn" class="icon-btn" title="Редактор PDF">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><text x="12" y="18.2" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none" font-family="Arial, sans-serif">PDF</text></svg>
+      </button>
       <div class="rail-sep"></div>
       <button class="icon-btn active" data-tool="lasso" title="Лассо (вырезает в PNG, GIF и видео)">
         <svg viewBox="0 0 24 24"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1"/><path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
@@ -1206,12 +1212,9 @@
       <input id="linkInput" type="url" inputmode="url" autocomplete="off" placeholder="Ссылка на картинку, GIF или видео" aria-label="Ссылка на картинку" style="flex:1;min-width:0;background:transparent;color:inherit;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font:inherit;font-size:16px;">
       <button id="linkBtn" class="text-btn" type="submit">+ По ссылке</button>
     </form>
-    <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
-      <span class="meta-text" style="margin-right:2px;">Эффект:</span>
-      <button id="addFxStarsBtn" class="text-btn" style="padding:4px 8px;min-height:28px;font-size:11px;" title="Мерцающие звёзды поверх фона">✨ Звёзды</button>
-      <button id="addFxSparksBtn" class="text-btn" style="padding:4px 8px;min-height:28px;font-size:11px;" title="Поднимающиеся искры">🔥 Искры</button>
-      <button id="addFxSnowBtn" class="text-btn" style="padding:4px 8px;min-height:28px;font-size:11px;" title="Падающий снег">❄ Снег</button>
-      <button id="addFxRainBtn" class="text-btn" style="padding:4px 8px;min-height:28px;font-size:11px;" title="Дождь">🌧 Дождь</button>
+    <div class="fx-row">
+      <select id="fxSelect" aria-label="Добавить эффект"><option value="">✨ Добавить эффект…</option></select>
+      <select id="fxPlace" aria-label="Куда добавить эффект"><option value="front">Поверх</option><option value="back">Сзади</option></select>
     </div>
 
     <div id="layersList" class="layers-list"></div>
@@ -1908,181 +1911,418 @@
     };
   }
 
-  // Live procedural animated FX layers (stars, sparks, snow, rain) on transparent background
+  // ---- Animated effects on a transparent background ----
+  const FX_GROUPS = [
+    ['Погода', { rain: '🌧 Дождь', storm: '⛈ Гроза', lightning: '⚡ Молнии', snow: '❄ Снег', blizzard: '🌬 Метель', fog: '🌫 Туман' }],
+    ['Огонь и дым', { fire: '🔥 Огонь', sparks: '🎇 Искры', smoke: '💨 Дым', fireworks: '🎆 Салют' }],
+    ['Небо и свет', { stars: '✨ Звёзды', meteors: '🌠 Звездопад', aurora: '🌌 Северное сияние', bokeh: '🔆 Блики', fireflies: '🪲 Светлячки' }],
+    ['Природа', { leaves: '🍂 Листопад', petals: '🌸 Лепестки', bubbles: '🫧 Пузыри' }],
+    ['Праздник', { confetti: '🎉 Конфетти', hearts: '❤ Сердечки' }],
+    ['Экран', { matrix: '🟩 Матрица', noise: '📺 Помехи' }],
+  ];
+  const FX_NAMES = Object.assign({}, ...FX_GROUPS.map(g => g[1]));
+
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
+  const unit = (v) => Math.max(0, Math.min(1, v));
+  function smallCanvas(w, h, draw) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+    if (draw) draw(c.getContext('2d'), c.width, c.height);
+    return c;
+  }
+  const fxSprites = {};
+  const sprite = (key, w, h, draw) => fxSprites[key] || (fxSprites[key] = smallCanvas(w, h, draw));
+  /** Soft round spot; stops are [place, opacity]. */
+  const glow = (rgb, stops = [[0, 1], [0.25, 0.7], [1, 0]]) => sprite(`glow${rgb}${stops}`, 64, 64, (c) => {
+    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    stops.forEach(([at, a]) => g.addColorStop(at, `rgba(${rgb},${a})`));
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 64);
+  });
+  function stamp(c, pic, x, y, w, h, alpha, turn = 0) {
+    c.globalAlpha = unit(alpha);
+    if (!turn) { c.drawImage(pic, x - w / 2, y - h / 2, w, h); return; }
+    c.save();
+    c.translate(x, y); c.rotate(turn);
+    c.drawImage(pic, -w / 2, -h / 2, w, h);
+    c.restore();
+  }
+
+  const leafPic = (color, vein) => sprite(`leaf${color}`, 64, 64, (c) => {
+    c.fillStyle = color;
+    c.beginPath(); c.moveTo(4, 32); c.quadraticCurveTo(26, 2, 60, 32); c.quadraticCurveTo(26, 62, 4, 32); c.fill();
+    if (!vein) return;
+    c.strokeStyle = 'rgba(60,25,5,0.45)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(0, 32); c.lineTo(54, 32);
+    [[16, 10], [28, 11], [40, 8]].forEach(([x, d]) => { c.moveTo(x, 32); c.lineTo(x + 8, 32 - d); c.moveTo(x, 32); c.lineTo(x + 8, 32 + d); });
+    c.stroke();
+  });
+  const heartPic = (color) => sprite(`heart${color}`, 64, 64, (c) => {
+    c.fillStyle = color;
+    c.beginPath(); c.moveTo(32, 58); c.bezierCurveTo(-14, 26, 12, -6, 32, 16); c.bezierCurveTo(52, -6, 78, 26, 32, 58); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.35)';
+    c.beginPath(); c.ellipse(19, 18, 6, 4, -0.7, 0, Math.PI * 2); c.fill();
+  });
+  const bubblePic = () => sprite('bubble', 128, 128, (c) => {
+    const g = c.createRadialGradient(64, 64, 30, 64, 64, 60);
+    g.addColorStop(0, 'rgba(170,215,255,0.03)'); g.addColorStop(0.8, 'rgba(170,215,255,0.16)'); g.addColorStop(1, 'rgba(225,240,255,0.75)');
+    c.fillStyle = g;
+    c.beginPath(); c.arc(64, 64, 60, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.85)';
+    c.beginPath(); c.ellipse(42, 38, 13, 7, -0.8, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,170,230,0.35)';
+    c.beginPath(); c.ellipse(86, 90, 12, 5, -0.8, 0, Math.PI * 2); c.fill();
+  });
+
+  const WARM = ['255,190,110', '255,140,170', '255,225,160', '150,200,255'];
+  const FESTIVE = ['255,80,80', '255,200,60', '90,220,120', '90,170,255', '220,110,255', '255,130,200'];
+  const MATRIX_SIGNS = 'アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789';
+
+  /** One effect: draws itself with step(ctx, seconds, dt). Sizes and speeds follow the stage through u. */
+  function makeFx(type, w, h) {
+    const u = Math.min(w, h) / 400;
+    const many = (n, make) => Array.from({ length: n }, make);
+    const anywhere = (more) => ({ x: rnd(0, w), y: rnd(0, h), phase: rnd(0, Math.PI * 2), ...more });
+
+    const rain = (n, slant, fast) => {
+      const drops = many(n, () => anywhere({ len: rnd(16, 42) * u, vy: rnd(420, 700) * fast * u, layer: Math.floor(rnd(0, 3)) }));
+      return (c, t, dt) => {
+        c.globalAlpha = 1;
+        [0.3, 0.5, 0.75].forEach((a, layer) => {
+          c.strokeStyle = `rgba(195,225,255,${a})`;
+          c.lineWidth = (0.8 + layer * 0.45) * u;
+          c.beginPath();
+          for (const p of drops) {
+            if (p.layer !== layer) continue;
+            p.y += p.vy * dt; p.x -= p.vy * slant * dt;
+            if (p.y > h + p.len) { p.y = -p.len; p.x = rnd(0, w + h * slant); }
+            c.moveTo(p.x, p.y); c.lineTo(p.x - p.len * slant, p.y + p.len);
+          }
+          c.stroke();
+        });
+      };
+    };
+
+    const lightning = () => {
+      let paths = [], life = 0, wait = 0.6;
+      const crack = (x, y, tx, ty, wide) => {
+        // Halves the way again and again, each time pushed aside
+        let line = [[x, y], [tx, ty]], push = Math.hypot(tx - x, ty - y) * 0.16;
+        for (let i = 0; i < 6; i++, push *= 0.55) {
+          line = line.flatMap((a, k) => k ? [[(a[0] + line[k - 1][0]) / 2 + rnd(-push, push), (a[1] + line[k - 1][1]) / 2 + rnd(-push, push) * 0.4], a] : [a]);
+        }
+        paths.push({ line, wide });
+        return line;
+      };
+      return (c, t, dt) => {
+        if (life <= 0) {
+          wait -= dt;
+          if (wait > 0) return;
+          paths = [];
+          const x = rnd(w * 0.15, w * 0.85), main = crack(x, -10, x + rnd(-0.3, 0.3) * w, h * rnd(0.55, 0.95), 1);
+          for (let i = 0; i < 4; i++) {
+            const from = main[Math.floor(rnd(8, main.length * 0.7))];
+            crack(from[0], from[1], from[0] + rnd(-0.35, 0.35) * w, from[1] + rnd(0.1, 0.28) * h, 0.5);
+          }
+          life = 0.55; wait = rnd(0.8, 3.2);
+        }
+        life -= dt;
+        // Two strokes of light, like in a real storm
+        const k = life > 0.4 ? 1 : life > 0.33 ? 0.25 : unit(life / 0.33);
+        c.globalAlpha = 1;
+        c.fillStyle = `rgba(205,220,255,${0.38 * k})`;
+        c.fillRect(0, 0, w, h);
+        c.lineJoin = c.lineCap = 'round';
+        [[16, '120,150,255', 0.14], [7, '160,190,255', 0.35], [2.4, '255,255,255', 1]].forEach(([wide, rgb, a]) => {
+          c.strokeStyle = `rgba(${rgb},${a * k})`;
+          for (const p of paths) {
+            c.lineWidth = wide * p.wide * u;
+            c.beginPath();
+            p.line.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+            c.stroke();
+          }
+        });
+      };
+    };
+
+    // Blurry things are drawn small and stretched
+    const soft = (scale, draw) => {
+      const small = smallCanvas(w / scale, h / scale), s = small.getContext('2d');
+      return (c, t, dt) => {
+        s.globalAlpha = 1;
+        s.clearRect(0, 0, small.width, small.height);
+        draw(s, small.width, small.height, t, dt);
+        c.globalAlpha = 1;
+        c.imageSmoothingQuality = 'high';
+        c.drawImage(small, 0, 0, w, h);
+      };
+    };
+    const clouds = (rgb, n, alpha, fast, top = 1) => {
+      const puffs = many(n, () => ({ x: rnd(-0.3, 1.3), y: rnd(0, top), r: rnd(0.35, 0.8), v: rnd(0.4, 1) * fast * (Math.random() < 0.3 ? 0.4 : 1), a: rnd(0.5, 1) * alpha, phase: rnd(0, 6) }));
+      return soft(8, (s, sw, sh, t, dt) => {
+        for (const p of puffs) {
+          p.x += p.v * dt;
+          if (p.x > 1.6) p.x = -0.6;
+          const size = Math.max(sw, sh * 0.6);
+          stamp(s, glow(rgb, [[0, 1], [0.4, 0.55], [1, 0]]), p.x * sw, p.y * sh, p.r * size * 1.6, p.r * size * (top < 1 ? 0.45 : 0.8), p.a * (0.8 + 0.2 * Math.sin(t * 0.5 + p.phase)));
+        }
+      });
+    };
+
+    const falling = (n, make, draw) => {
+      const bits = many(n, () => anywhere({ turn: rnd(0, 6.3), spin: rnd(-2, 2), ...make() }));
+      return (c, t, dt) => bits.forEach(p => {
+        p.y += p.vy * dt;
+        p.x += (p.vx + Math.sin(t * p.sway + p.phase) * p.swing) * dt;
+        p.turn += p.spin * dt;
+        const out = p.size;
+        if (p.vy > 0 && p.y > h + out) { p.y = -out; p.x = rnd(0, w); }
+        if (p.vy < 0 && p.y < -out) { p.y = h + out; p.x = rnd(0, w); }
+        if (p.x > w + out) p.x = -out;
+        if (p.x < -out) p.x = w + out;
+        draw(c, p, t);
+      });
+    };
+    const flakes = (n, slow, wind) => falling(n, () => ({ size: rnd(3, 10) * u, vx: rnd(0.7, 1) * wind * u, vy: rnd(24, 74) * slow * u, sway: 1.1, swing: 18 * u, a: rnd(0.45, 1) }),
+      (c, p) => stamp(c, glow('255,255,255', [[0, 1], [0.5, 0.85], [1, 0]]), p.x, p.y, p.size, p.size, p.a));
+
+    const shooting = (n, first) => {
+      const stars = many(n, () => ({ life: 0, wait: rnd(0, first) }));
+      return (c, t, dt) => stars.forEach(s => {
+        if (s.life <= 0) {
+          s.wait -= dt;
+          if (s.wait > 0) return;
+          Object.assign(s, { x: rnd(-0.1, 0.9) * w, y: rnd(-0.05, 0.5) * h, v: rnd(420, 760) * u, life: 0.8, wait: rnd(0.3, first) });
+        }
+        s.life -= dt;
+        s.x += s.v * 0.86 * dt; s.y += s.v * 0.5 * dt;
+        const tx = s.x - s.v * 0.86 * 0.16, ty = s.y - s.v * 0.5 * 0.16, a = unit(s.life / 0.5), g = c.createLinearGradient(s.x, s.y, tx, ty);
+        g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(160,200,255,0)');
+        c.globalAlpha = 1; c.strokeStyle = g; c.lineWidth = 2.2 * u; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(tx, ty); c.stroke();
+        stamp(c, glow('220,235,255'), s.x, s.y, 14 * u, 14 * u, a);
+      });
+    };
+    const sky = (n) => {
+      const stars = many(n, () => anywhere({ r: rnd(0.7, 2.9) * u, speed: rnd(1.2, 4.2), rgb: pickOne(['255,255,255', '255,255,255', '200,225,255', '255,235,190']), cross: Math.random() < 0.16 }));
+      return (c, t) => stars.forEach(p => {
+        const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * p.speed + p.phase));
+        c.globalAlpha = tw; c.fillStyle = `rgb(${p.rgb})`;
+        c.beginPath(); c.arc(p.x, p.y, p.r, 0, Math.PI * 2); c.fill();
+        if (!p.cross || tw < 0.65) return;
+        const arm = p.r * 3.8 * tw;
+        c.globalAlpha = tw * 0.6; c.strokeStyle = `rgb(${p.rgb})`; c.lineWidth = Math.max(0.6, p.r * 0.35);
+        c.beginPath(); c.moveTo(p.x - arm, p.y); c.lineTo(p.x + arm, p.y); c.moveTo(p.x, p.y - arm); c.lineTo(p.x, p.y + arm); c.stroke();
+      });
+    };
+
+    const all = (...parts) => (c, t, dt) => parts.forEach(part => part(c, t, dt));
+    const scenes = {
+      rain: () => rain(100, 0.14, 1),
+      storm: () => {
+        const dark = (c) => { c.globalAlpha = 1; c.fillStyle = 'rgba(8,12,32,0.32)'; c.fillRect(0, 0, w, h); };
+        return all(dark, clouds('25,30,50', 9, 0.85, 0.05, 0.16), lightning(), rain(190, 0.24, 1.35));
+      },
+      lightning,
+      snow: () => flakes(90, 1, 0),
+      blizzard: () => all(clouds('235,242,255', 7, 0.3, 0.9), flakes(230, 3, 330)),
+      fog: () => clouds('225,232,240', 14, 0.42, 0.045),
+      fire: () => {
+        // Heat climbs from the lower row and cools on the way
+        const rows = 58, cell = h * 0.55 / rows, cols = Math.ceil(w / cell), heat = new Float32Array(cols * rows), small = smallCanvas(cols, rows);
+        const s = small.getContext('2d'), img = s.createImageData(cols, rows);
+        let time = 0;
+        const burn = () => {
+          for (let x = 0; x < cols; x++) heat[(rows - 1) * cols + x] = rnd(0.78, 1);
+          for (let y = 1; y < rows; y++) for (let x = 0; x < cols; x++) {
+            const to = Math.min(cols - 1, Math.max(0, x + Math.floor(rnd(-1, 2))));
+            heat[(y - 1) * cols + to] = Math.max(0, heat[y * cols + x] - rnd(0, 0.052));
+          }
+        };
+        for (let i = 0; i < rows * 2; i++) burn();
+        const bits = scenes.sparks();
+        return (c, t, dt) => {
+          time += dt;
+          while (time > 0.033) { time -= 0.033; burn(); }
+          for (let i = 0; i < heat.length; i++) {
+            const v = heat[i];
+            img.data[i * 4] = 255 * unit(v * 2.6);
+            img.data[i * 4 + 1] = 255 * unit((v - 0.22) * 1.55);
+            img.data[i * 4 + 2] = 255 * unit((v - 0.72) * 2.4);
+            img.data[i * 4 + 3] = 255 * unit(v * 2.3 - 0.12);
+          }
+          s.putImageData(img, 0, 0);
+          c.globalAlpha = 1; c.imageSmoothingQuality = 'high';
+          c.drawImage(small, 0, h - rows * cell, cols * cell, rows * cell + cell);
+          bits(c, t, dt);
+        };
+      },
+      sparks: () => {
+        const bits = many(60, () => anywhere({ size: rnd(6, 20) * u, vx: rnd(-17, 17) * u, vy: -rnd(40, 130) * u, life: rnd(0, 1) }));
+        return (c, t, dt) => bits.forEach((p, i) => {
+          p.x += (p.vx + Math.sin(t * 2 + i) * 14 * u) * dt; p.y += p.vy * dt; p.life -= dt * 0.3;
+          if (p.life <= 0 || p.y < -10) Object.assign(p, { x: rnd(0, w), y: h + rnd(0, 20), life: rnd(0.8, 1.6) });
+          stamp(c, glow('255,115,20'), p.x, p.y, p.size, p.size, p.life);
+          stamp(c, glow('255,235,170'), p.x, p.y, p.size * 0.45, p.size * 0.45, p.life);
+        });
+      },
+      smoke: () => {
+        const puffs = many(34, () => ({ life: rnd(0, 1), x: rnd(0.2, 0.8), phase: rnd(0, 6), size: rnd(0.7, 1.3) }));
+        return soft(5, (s, sw, sh, t, dt) => puffs.forEach(p => {
+          p.life += dt * 0.16;
+          if (p.life > 1) Object.assign(p, { life: 0, x: rnd(0.25, 0.75), size: rnd(0.7, 1.3) });
+          const size = sw * (0.2 + p.life * 0.65) * p.size;
+          stamp(s, glow('190,195,205', [[0, 0.9], [0.45, 0.45], [1, 0]]), (p.x + Math.sin(t * 0.6 + p.phase) * 0.1 * p.life) * sw, sh * (1.05 - p.life * 1.05), size, size, Math.sin(p.life * Math.PI) * 0.45);
+        }));
+      },
+      fireworks: () => {
+        const rockets = many(4, (_, i) => ({ wait: i * 0.5 }));
+        return (c, t, dt) => rockets.forEach(r => {
+          if (!r.bits) {
+            if (r.y === undefined) {
+              r.wait -= dt;
+              if (r.wait > 0) return;
+              Object.assign(r, { x: rnd(0.15, 0.85) * w, y: h, to: rnd(0.12, 0.5) * h, rgb: pickOne(FESTIVE) });
+            }
+            r.y -= (h * 0.35 + (r.y - r.to) * 1.4) * dt;
+            stamp(c, glow('255,220,160'), r.x, r.y, 10 * u, 34 * u, 0.9);
+            if (r.y > r.to) return;
+            const second = pickOne(FESTIVE), big = rnd(130, 230) * u;
+            r.life = 1;
+            r.bits = many(70, (_, i) => { const a = i / 70 * Math.PI * 2, v = big * Math.sqrt(rnd(0.25, 1)); return { x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rgb: i % 3 ? r.rgb : second }; });
+          }
+          r.life -= dt * 0.55;
+          if (r.life <= 0) { r.bits = null; r.y = undefined; r.wait = rnd(0.1, 1.1); return; }
+          const flash = unit((r.life - 0.9) * 10);
+          if (flash) stamp(c, glow('255,250,235'), r.x, r.y, 190 * u, 190 * u, flash * 0.8);
+          c.lineCap = 'round'; c.lineWidth = 2.2 * u;
+          const slow = Math.pow(0.24, dt);
+          r.bits.forEach(p => {
+            p.vx *= slow; p.vy = p.vy * slow + 60 * u * dt;
+            p.x += p.vx * dt; p.y += p.vy * dt;
+            c.globalAlpha = unit(r.life * 1.5) * (r.life < 0.4 ? rnd(0.4, 1) : 1);
+            c.strokeStyle = `rgb(${p.rgb})`;
+            c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * 0.09, p.y - p.vy * 0.09); c.stroke();
+            stamp(c, glow(p.rgb), p.x, p.y, 9 * u, 9 * u, unit(r.life * 1.5));
+          });
+        });
+      },
+      stars: () => all(sky(110), shooting(1, 5)),
+      meteors: () => all(sky(60), shooting(9, 2.2)),
+      aurora: () => {
+        const strip = (rgb, high) => sprite(`aurora${rgb}`, 1, 64, (c) => {
+          const g = c.createLinearGradient(0, 0, 0, 64);
+          g.addColorStop(0, `rgba(${high},0)`); g.addColorStop(0.45, `rgba(${high},0.35)`); g.addColorStop(0.85, `rgba(${rgb},0.95)`); g.addColorStop(1, `rgba(${rgb},0)`);
+          c.fillStyle = g; c.fillRect(0, 0, 1, 64);
+        });
+        const colors = [strip('70,255,170', '120,80,255'), strip('60,230,220', '190,70,255'), strip('120,255,120', '80,120,255')];
+        const small = smallCanvas(120, 100), s = small.getContext('2d'), stars = sky(50);
+        return (c, t, dt) => {
+          stars(c, t, dt);
+          s.globalAlpha = 1; s.clearRect(0, 0, 120, 100);
+          s.globalCompositeOperation = 'lighter';
+          colors.forEach((pic, k) => {
+            for (let x = 0; x < 120; x++) {
+              const low = 38 + k * 9 + 9 * Math.sin(x * 0.05 + t * 0.35 + k * 2) + 4 * Math.sin(x * 0.12 - t * 0.27 + k), tall = 34 * (0.65 + 0.35 * Math.sin(x * 0.23 + t * 0.9 + k));
+              s.globalAlpha = 0.65 * (0.55 + 0.45 * Math.sin(x * 0.1 + t * 0.5 + k * 1.7));
+              s.drawImage(pic, x, low - tall, 1, tall);
+            }
+          });
+          s.globalCompositeOperation = 'source-over';
+          c.globalAlpha = 1; c.imageSmoothingQuality = 'high';
+          c.drawImage(small, 0, 0, w, h);
+        };
+      },
+      bokeh: () => falling(26, () => ({ size: rnd(24, 95) * u, vx: 0, vy: -rnd(5, 20) * u, sway: 0.4, swing: 12 * u, rgb: pickOne(WARM), a: rnd(0.25, 0.6), speed: rnd(0.5, 1.4) }),
+        (c, p, t) => stamp(c, glow(p.rgb, [[0, 0.55], [0.8, 0.65], [0.9, 0.9], [1, 0]]), p.x, p.y, p.size, p.size, p.a * (0.6 + 0.4 * Math.sin(t * p.speed + p.phase)))),
+      fireflies: () => {
+        const bugs = many(30, () => anywhere({ dir: rnd(0, 6.3), v: rnd(14, 36) * u, speed: rnd(1, 2.4), size: rnd(14, 26) * u }));
+        return (c, t, dt) => bugs.forEach(p => {
+          p.dir += rnd(-3, 3) * dt;
+          p.x = (p.x + Math.cos(p.dir) * p.v * dt + w) % w; p.y = (p.y + Math.sin(p.dir) * p.v * dt + h) % h;
+          const a = Math.pow(0.5 + 0.5 * Math.sin(t * p.speed + p.phase), 2);
+          stamp(c, glow('190,255,70'), p.x, p.y, p.size, p.size, a * 0.8);
+          stamp(c, glow('255,255,210'), p.x, p.y, p.size * 0.35, p.size * 0.35, a);
+        });
+      },
+      leaves: () => falling(34, () => ({ size: rnd(16, 34) * u, vx: 14 * u, vy: rnd(38, 80) * u, sway: rnd(0.8, 1.7), swing: 55 * u, pic: leafPic(pickOne(['#d9480f', '#e8890c', '#f2b705', '#a33b12', '#8c9a1f']), true) }),
+        (c, p, t) => stamp(c, p.pic, p.x, p.y, p.size, p.size * (0.35 + 0.65 * Math.abs(Math.cos(t * 1.3 + p.phase))), 1, p.turn)),
+      petals: () => falling(44, () => ({ size: rnd(9, 20) * u, vx: 22 * u, vy: rnd(26, 58) * u, sway: rnd(0.7, 1.6), swing: 38 * u, pic: leafPic(pickOne(['#ffc2d6', '#ff9fbf', '#ffdbe7', '#f783ac']), false) }),
+        (c, p, t) => stamp(c, p.pic, p.x, p.y, p.size, p.size * (0.4 + 0.6 * Math.abs(Math.cos(t * 1.6 + p.phase))), 0.95, p.turn)),
+      bubbles: () => falling(26, () => ({ size: rnd(14, 62) * u, vx: 0, vy: -rnd(26, 62) * u, sway: rnd(0.8, 1.6), swing: 24 * u }),
+        (c, p, t) => stamp(c, bubblePic(), p.x, p.y, p.size * (1 + 0.03 * Math.sin(t * 4 + p.phase)), p.size * (1 - 0.03 * Math.sin(t * 4 + p.phase)), 0.95)),
+      confetti: () => falling(120, () => ({ size: rnd(6, 13) * u, vx: 0, vy: rnd(70, 170) * u, sway: rnd(1, 3), swing: 45 * u, rgb: pickOne(FESTIVE), spin: rnd(-5, 5), flip: rnd(3, 8) }),
+        (c, p, t) => {
+          c.save();
+          c.globalAlpha = 1; c.translate(p.x, p.y); c.rotate(p.turn); c.scale(1, Math.cos(t * p.flip + p.phase));
+          c.fillStyle = `rgb(${p.rgb})`; c.fillRect(-p.size / 2, -p.size * 0.3, p.size, p.size * 0.6);
+          c.restore();
+        }),
+      hearts: () => falling(30, () => ({ size: rnd(14, 40) * u, vx: 0, vy: -rnd(30, 80) * u, sway: rnd(0.8, 1.8), swing: 26 * u, spin: 0, a: rnd(0.55, 1), pic: heartPic(pickOne(['#ff3b5c', '#ff6b8b', '#e8174a', '#ff9db5'])) }),
+        (c, p, t) => stamp(c, p.pic, p.x, p.y, p.size * (1 + 0.08 * Math.sin(t * 5 + p.phase)), p.size * (1 + 0.08 * Math.sin(t * 5 + p.phase)), p.a * unit(p.y / (h * 0.25)), Math.sin(t + p.phase) * 0.25)),
+      matrix: () => {
+        const size = 15 * u, rows = Math.ceil(h / size);
+        const cols = many(Math.ceil(w / size), () => ({ y: rnd(-rows, rows), v: rnd(6, 20), long: Math.floor(rnd(8, 26)), signs: many(rows, () => pickOne(MATRIX_SIGNS)) }));
+        return (c, t, dt) => {
+          c.font = `${size}px monospace`; c.textAlign = 'center'; c.textBaseline = 'top';
+          cols.forEach((col, i) => {
+            col.y += col.v * dt;
+            if (col.y - col.long > rows) { col.y = rnd(-10, 0); col.v = rnd(6, 20); }
+            const head = Math.floor(col.y);
+            if (Math.random() < 0.2) col.signs[Math.floor(rnd(0, rows))] = pickOne(MATRIX_SIGNS);
+            for (let k = 0; k < col.long; k++) {
+              const y = head - k;
+              if (y < 0 || y >= rows) continue;
+              c.globalAlpha = 1 - k / col.long;
+              c.fillStyle = k ? '#22e05a' : '#d8ffe2';
+              c.fillText(col.signs[y], (i + 0.5) * size, y * size);
+            }
+          });
+        };
+      },
+      noise: () => {
+        const tiles = many(4, () => smallCanvas(128, 128, (c) => {
+          const img = c.createImageData(128, 128);
+          for (let i = 0; i < img.data.length; i += 4) { img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.random() * 255; img.data[i + 3] = Math.random() * 110; }
+          c.putImageData(img, 0, 0);
+        }));
+        let time = 0, tile = tiles[0], dx = 0, dy = 0, tears = [];
+        return (c, t, dt) => {
+          time += dt;
+          if (time > 0.05) { time = 0; tile = pickOne(tiles); dx = Math.floor(rnd(0, 128)); dy = Math.floor(rnd(0, 128)); tears = Math.random() < 0.25 ? many(3, () => [rnd(0, h), rnd(2, 16) * u]) : []; }
+          c.globalAlpha = 1;
+          c.save(); c.translate(-dx, -dy); c.fillStyle = c.createPattern(tile, 'repeat'); c.fillRect(0, 0, w + 128, h + 128); c.restore();
+          c.fillStyle = 'rgba(0,0,0,0.22)';
+          for (let y = 0; y < h; y += 4 * u) c.fillRect(0, y, w, 1.4 * u);
+          const bar = (t * 0.22 % 1.3 - 0.15) * h;
+          c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(0, bar, w, h * 0.12);
+          c.fillStyle = 'rgba(255,255,255,0.45)'; tears.forEach(([y, tall]) => c.fillRect(0, y, w, tall));
+        };
+      },
+    };
+    return scenes[type]();
+  }
+
   function createFxLayerObj(fxType) {
     const w = state.stageW, h = state.stageH;
-    const names = { stars: '✨ Звёзды', sparks: '🔥 Искры', snow: '❄ Снег', rain: '🌧 Дождь' };
-    const canvas = document.createElement('canvas');
-    canvas.width = w; canvas.height = h;
-    const ctx = canvas.getContext('2d');
+    const canvas = smallCanvas(w, h);
     const el = document.createElement('div');
     el.className = 'layer-node';
     el.appendChild(canvas);
-
-    const particles = [];
-    const count = fxType === 'stars' ? 110 : fxType === 'sparks' ? 55 : fxType === 'snow' ? 75 : 85;
-    for (let i = 0; i < count; i++) {
-      if (fxType === 'stars') {
-        const hue = Math.random() < 0.18 ? '200,225,255' : Math.random() < 0.15 ? '255,235,190' : '255,255,255';
-        particles.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          r: 0.7 + Math.random() * 2.2,
-          phase: Math.random() * Math.PI * 2,
-          speed: 1.2 + Math.random() * 3.0,
-          rgb: hue,
-          cross: Math.random() < 0.16,
-        });
-      } else if (fxType === 'sparks') {
-        particles.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          r: 1.2 + Math.random() * 2.8,
-          vy: -(35 + Math.random() * 85),
-          vx: (Math.random() - 0.5) * 34,
-          life: Math.random(),
-        });
-      } else if (fxType === 'snow') {
-        particles.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          r: 1.2 + Math.random() * 3.2,
-          vy: 22 + Math.random() * 48,
-          sway: Math.random() * Math.PI * 2,
-          alpha: 0.4 + Math.random() * 0.55,
-        });
-      } else {
-        particles.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          len: 14 + Math.random() * 26,
-          vy: 380 + Math.random() * 260,
-          vx: -65 - Math.random() * 35,
-          alpha: 0.25 + Math.random() * 0.45,
-        });
-      }
-    }
-
     return {
-      id: uid(),
-      name: names[fxType] || 'Эффект',
-      type: 'fx',
-      fxType,
-      particles,
-      shootingStar: fxType === 'stars' ? { active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, cooldown: 2.5 } : null,
-      mime: 'image/png',
-      isPng: true,
-      isGifAnimated: false,
-      isVideo: false,
-      isFx: true,
+      id: uid(), name: FX_NAMES[fxType], type: 'fx', fxType, drawFx: makeFx(fxType, w, h),
+      mime: 'image/png', isPng: true, isGifAnimated: false, isVideo: false, isFx: true,
       width: w, height: h, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, visible: true,
-      canvas, ctx, el, undoStack: [], redoStack: [],
+      canvas, ctx: canvas.getContext('2d'), el, undoStack: [], redoStack: [],
     };
   }
 
   function renderFxLayerFrame(layer, tSec, dt) {
     if (!layer.visible || !layer.ctx) return;
-    const ctx = layer.ctx, w = layer.width, h = layer.height;
-    ctx.clearRect(0, 0, w, h);
-
-    if (layer.fxType === 'stars') {
-      for (let i = 0; i < layer.particles.length; i++) {
-        const p = layer.particles[i];
-        const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(tSec * p.speed + p.phase));
-        ctx.fillStyle = `rgba(${p.rgb},${tw.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-        if (p.cross && tw > 0.65) {
-          const arm = p.r * 3.8 * tw;
-          ctx.strokeStyle = `rgba(${p.rgb},${(tw * 0.6).toFixed(3)})`;
-          ctx.lineWidth = Math.max(0.6, p.r * 0.35);
-          ctx.beginPath();
-          ctx.moveTo(p.x - arm, p.y); ctx.lineTo(p.x + arm, p.y);
-          ctx.moveTo(p.x, p.y - arm); ctx.lineTo(p.x, p.y + arm);
-          ctx.stroke();
-        }
-      }
-      const ss = layer.shootingStar;
-      if (ss) {
-        if (!ss.active) {
-          ss.cooldown -= dt;
-          if (ss.cooldown <= 0) {
-            ss.active = true;
-            ss.x = Math.random() * w * 0.7;
-            ss.y = Math.random() * h * 0.4;
-            ss.vx = 420 + Math.random() * 220;
-            ss.vy = 180 + Math.random() * 140;
-            ss.life = 0.65;
-          }
-        } else {
-          ss.x += ss.vx * dt;
-          ss.y += ss.vy * dt;
-          ss.life -= dt;
-          const a = Math.max(0, ss.life / 0.65);
-          const grad = ctx.createLinearGradient(ss.x, ss.y, ss.x - ss.vx * 0.14, ss.y - ss.vy * 0.14);
-          grad.addColorStop(0, `rgba(255,255,255,${a.toFixed(3)})`);
-          grad.addColorStop(1, 'rgba(255,255,255,0)');
-          ctx.strokeStyle = grad;
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.moveTo(ss.x, ss.y);
-          ctx.lineTo(ss.x - ss.vx * 0.14, ss.y - ss.vy * 0.14);
-          ctx.stroke();
-          if (ss.life <= 0) {
-            ss.active = false;
-            ss.cooldown = 3 + Math.random() * 5;
-          }
-        }
-      }
-    } else if (layer.fxType === 'sparks') {
-      for (let i = 0; i < layer.particles.length; i++) {
-        const p = layer.particles[i];
-        p.x += (p.vx + Math.sin(tSec * 2 + i) * 14) * dt;
-        p.y += p.vy * dt;
-        p.life -= dt * 0.45;
-        if (p.y < -10 || p.life <= 0) {
-          p.x = Math.random() * w;
-          p.y = h + Math.random() * 20;
-          p.life = 0.7 + Math.random() * 0.6;
-        }
-        const a = Math.max(0, Math.min(1, p.life));
-        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2.4);
-        g.addColorStop(0, `rgba(255,225,130,${a.toFixed(3)})`);
-        g.addColorStop(0.45, `rgba(255,115,20,${(a * 0.75).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(255,60,0,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * 2.4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (layer.fxType === 'snow') {
-      for (let i = 0; i < layer.particles.length; i++) {
-        const p = layer.particles[i];
-        p.y += p.vy * dt;
-        p.x += Math.sin(tSec * 1.1 + p.sway) * 18 * dt;
-        if (p.y > h + 8) { p.y = -8; p.x = Math.random() * w; }
-        if (p.x < -8) p.x = w + 8;
-        if (p.x > w + 8) p.x = -8;
-        ctx.fillStyle = `rgba(255,255,255,${p.alpha.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (layer.fxType === 'rain') {
-      ctx.lineWidth = 1.4;
-      for (let i = 0; i < layer.particles.length; i++) {
-        const p = layer.particles[i];
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        if (p.y > h + p.len) { p.y = -p.len; p.x = Math.random() * (w + 160); }
-        ctx.strokeStyle = `rgba(190,225,255,${p.alpha.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x + p.vx * 0.04, p.y + p.len);
-        ctx.stroke();
-      }
-    }
+    layer.ctx.globalAlpha = 1;
+    layer.ctx.clearRect(0, 0, layer.width, layer.height);
+    layer.drawFx(layer.ctx, tSec, dt);
   }
 
   let lastLoopMs = performance.now();
@@ -2845,6 +3085,20 @@
     playerVideo.pause();
     player.classList.remove('show');
   }
+
+  // The PDF editor is big, so it is loaded when first opened
+  let pdfEditor = null;
+  document.getElementById('pdfBtn').addEventListener('click', async () => {
+    if (!pdfEditor) {
+      toast('Открываю редактор PDF…');
+      pdfEditor = import('./pdf/editor.js').then(m => m.createPdfEditor({
+        toast, download: downloadBlob, lift,
+        layerPicture: () => { let pic = null; pictureFromLayer(p => { pic = p; }); return pic; },
+        readPicture: (file) => pictureFromFile(file, 2400),
+      }));
+    }
+    try { (await pdfEditor).show(); } catch { pdfEditor = null; toast('Редактор PDF не загрузился — проверь интернет'); }
+  });
 
   document.getElementById('playerBtn').addEventListener('click', () => player.classList.add('show'));
   document.getElementById('playerClose').addEventListener('click', closePlayer);
@@ -6023,11 +6277,11 @@
   // The user's own buttons in the bottom bar
   const QUICK_MAX = 6;
   const QUICK_NAMES = {
-    move: 'Сдвиг', nails: 'Рука', player: 'Плеер', lasso: 'Лассо', polygon: 'Полигон', rect: 'Прямоуг.', ellipse: 'Овал', wand: 'Палочка',
+    move: 'Сдвиг', nails: 'Рука', player: 'Плеер', pdf: 'PDF', lasso: 'Лассо', polygon: 'Полигон', rect: 'Прямоуг.', ellipse: 'Овал', wand: 'Палочка',
     draw: 'Кисть', shape: 'Фигуры', gradient: 'Градиент', fill: 'Заливка', text: 'Текст', pick: 'Пипетка', retouch: 'Ретушь', adjust: 'Правка',
     eraser: 'Ластик', restore: 'Вернуть', reset: 'Сброс',
   };
-  const railButton = (id) => document.querySelector(id === 'player' ? '#playerBtn' : id === 'reset' ? '#resetLayerBtn' : `.tool-rail [data-tool="${id}"]`);
+  const railButton = (id) => document.querySelector(id === 'player' ? '#playerBtn' : id === 'pdf' ? '#pdfBtn' : id === 'reset' ? '#resetLayerBtn' : `.tool-rail [data-tool="${id}"]`);
   let quick = ['move', 'wand', 'lasso', 'draw', 'eraser'];
   try {
     const saved = localStorage.getItem('quick');
@@ -6322,18 +6576,24 @@
     e.target.value = '';
   });
   function addFxLayer(fxType) {
-    const fxLayer = createFxLayerObj(fxType);
-    // Insert right at the bottom so it sits cleanly behind characters (over backdrop)
-    state.layers.unshift(fxLayer);
+    const fxLayer = createFxLayerObj(fxType), front = document.getElementById('fxPlace').value === 'front';
+    if (front) state.layers.push(fxLayer); else state.layers.unshift(fxLayer);
     syncStageLayersDOM();
     renderLayersModalList();
     updateStatusAndInfo();
-    toast(`Добавлен слой «${fxLayer.name}» на фон (порядок можно менять)`);
+    toast(`${fxLayer.name}: добавлен ${front ? 'поверх картинки' : 'за картинку'}`);
   }
-  document.getElementById('addFxStarsBtn').addEventListener('click', () => addFxLayer('stars'));
-  document.getElementById('addFxSparksBtn').addEventListener('click', () => addFxLayer('sparks'));
-  document.getElementById('addFxSnowBtn').addEventListener('click', () => addFxLayer('snow'));
-  document.getElementById('addFxRainBtn').addEventListener('click', () => addFxLayer('rain'));
+  const fxSelect = document.getElementById('fxSelect');
+  FX_GROUPS.forEach(([title, items]) => {
+    const group = document.createElement('optgroup');
+    group.label = title;
+    Object.entries(items).forEach(([id, name]) => group.appendChild(new Option(name, id)));
+    fxSelect.appendChild(group);
+  });
+  fxSelect.addEventListener('change', () => {
+    if (fxSelect.value) addFxLayer(fxSelect.value);
+    fxSelect.value = '';
+  });
 
   document.getElementById('addColorLayerBtn').addEventListener('click', () => {
     const cLayer = createCanvasLayerObj({
@@ -6883,6 +7143,11 @@
       "Плеер: видео с телефона или по ссылке, со звуком. Два пальца увеличивают и уменьшают картинку, один двигает, тап ставит увеличенное видео на паузу. «Сохранить» скачивает его целиком."
      ],
      [
+      "#pdfBtn",
+      "Редактор PDF",
+      "Правит строки текста, добавляет текст, рисунок, маркер и картинки, замазывает лишнее. «Страницы»: поворот, порядок, удаление, другой PDF. Замазанное закрыто сверху, но остаётся внутри файла."
+     ],
+     [
       "[data-tool=\"move\"]",
       "Сдвиг и размер",
       "Один палец двигает слой, два меняют размер и поворот. «Во весь экран» растягивает картинку до краёв."
@@ -7045,7 +7310,7 @@
      [
       "#layersBtn",
       "Слои",
-      "Порядок, видимость, размер, поворот, прозрачность и режим наложения слоёв. «+ По ссылке» загружает картинку из интернета. Здесь же эффекты: звёзды, искры, снег, дождь."
+      "Порядок, видимость, размер, поворот, прозрачность и режим наложения слоёв. «+ По ссылке» загружает картинку из интернета. Здесь же эффекты списком: погода, огонь, небо, природа, праздник, экран."
      ],
      [
       "#undoBtn",
