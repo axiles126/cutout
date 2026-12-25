@@ -1274,6 +1274,18 @@
     </div>
 
     <div class="set-group">
+      <h3>Чтобы палец не закрывал</h3>
+      <div class="set-row">
+        <label for="liftToggle">Кисть выше пальца</label>
+        <input id="liftToggle" type="checkbox" class="switch">
+      </div>
+      <div class="set-row" id="liftRow">
+        <label for="liftLength">Длина смещения</label>
+        <span class="stepper"><button type="button" data-step="-5" aria-label="Меньше">−</button><input id="liftLength" type="number" inputmode="numeric" min="10" max="150" value="60"><button type="button" data-step="5" aria-label="Больше">+</button></span>
+      </div>
+    </div>
+
+    <div class="set-group">
       <h3>Палочка и хромакей</h3>
       <div class="set-row">
         <label for="wandTolRange">Допуск цвета</label>
@@ -2971,11 +2983,18 @@
     };
   }
 
+  // Tools can work above the finger, so the finger doesn't cover the place
+  const lift = { on: false, length: 60 };
+  try { Object.assign(lift, JSON.parse(localStorage.getItem('lift') || '{}')); } catch {}
+  const canLift = () => lift.on && !['move', 'wand', 'adjust', 'nails'].includes(state.tool);
+
   function getStagePt(e) {
     const rect = interactionLayer.getBoundingClientRect();
+    // Only a finger covers the picture, a pen or a mouse doesn't
+    const up = e.pointerType === 'touch' && canLift() ? lift.length : 0;
     return {
       x: ((e.clientX - rect.left) / rect.width) * state.stageW,
-      y: ((e.clientY - rect.top) / rect.height) * state.stageH,
+      y: ((e.clientY - up - rect.top) / rect.height) * state.stageH,
     };
   }
 
@@ -3120,6 +3139,20 @@
       overlayCtx.lineWidth = Math.max(1, 1.5 * invZoom);
       overlayCtx.strokeStyle = state.tool === 'eraser' ? '#facc15' : state.tool === 'draw' || state.tool === 'retouch' ? '#38bdf8' : '#22c55e';
       overlayCtx.stroke();
+      overlayCtx.restore();
+    }
+
+    if (canLift() && state.hoverPt) {
+      const { x, y } = state.hoverPt, r = (hasBrushCursor() ? 4 : 12) * invZoom;
+      overlayCtx.save();
+      overlayCtx.beginPath();
+      overlayCtx.moveTo(x - r, y); overlayCtx.lineTo(x + r, y);
+      overlayCtx.moveTo(x, y - r); overlayCtx.lineTo(x, y + r);
+      [['#000000', 3], ['#ffffff', 1.3]].forEach(([color, width]) => {
+        overlayCtx.strokeStyle = color;
+        overlayCtx.lineWidth = width * invZoom;
+        overlayCtx.stroke();
+      });
       overlayCtx.restore();
     }
 
@@ -5581,7 +5614,12 @@
   }
 
   // Pointer events
-  interactionLayer.addEventListener('pointerdown', (e) => {
+  interactionLayer.addEventListener('pointerdown', startPointer);
+  // To reach the lower edge with the shift, the finger has to stand below the picture
+  stageWrap.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' && canLift() && !interactionLayer.contains(e.target) && (e.target === stageWrap || canvasContainer.contains(e.target))) startPointer(e);
+  });
+  function startPointer(e) {
     if (e.button === 2) return;
     interactionLayer.setPointerCapture(e.pointerId);
     activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
@@ -5593,6 +5631,7 @@
       else if (stroke) cancelStroke();
       else if (state.isDrawing) state.selection = null;
       pendingDown = null;
+      if (canLift()) state.hoverPt = null;
       state.isDrawing = false;
       state.isDraggingLayer = false;
       const m = getPinchMetrics();
@@ -5618,7 +5657,8 @@
     state.hoverPt = pt;
     if (state.tool === 'move' || state.tool === 'wand') beginTool(pt);
     else pendingDown = { pt, x: e.clientX, y: e.clientY, slop: e.pointerType === 'mouse' ? 3 : 8 };
-  });
+    if (canLift()) renderOverlay();
+  }
 
   function beginTool(pt) {
     if (['draw', 'shape', 'gradient'].includes(state.tool)) { beginStroke(pt); return; }
@@ -5730,7 +5770,11 @@
 
     if (pendingDown) {
       const far = Math.hypot(e.clientX - pendingDown.x, e.clientY - pendingDown.y) > pendingDown.slop;
-      if (!far || ['polygon', 'fill', 'pick', 'text'].includes(state.tool)) return;
+      if (!far || ['polygon', 'fill', 'pick', 'text'].includes(state.tool)) {
+        // With the shift a tap is aimed: it acts where the mark was last
+        if (canLift() && e.pointerType === 'touch') { pendingDown.last = pt; renderOverlay(); }
+        return;
+      }
       const start = pendingDown.pt;
       pendingDown = null;
       beginTool(start);
@@ -5770,6 +5814,7 @@
       if (layer) {
         applyBrushStroke(layer, state.lastPt, pt);
         state.lastPt = pt;
+        renderOverlay();
       }
       return;
     }
@@ -5794,7 +5839,7 @@
     if (e && e.pointerId !== undefined) activePointers.delete(e.pointerId);
     if (activePointers.size < 2) pinchState = null;
     if (pendingDown) {
-      const start = pendingDown.pt;
+      const start = pendingDown.last || pendingDown.pt;
       pendingDown = null;
       if (e && e.type === 'pointerup') beginTool(start);
     }
@@ -5825,7 +5870,7 @@
   interactionLayer.addEventListener('pointercancel', finishPointer);
   interactionLayer.addEventListener('pointerleave', () => {
     state.hoverPt = null;
-    if (hasBrushCursor()) renderOverlay();
+    if (hasBrushCursor() || canLift()) renderOverlay();
   });
 
   interactionLayer.addEventListener('dblclick', () => {
@@ -6896,7 +6941,7 @@
      [
       "[data-tool=\"eraser\"]",
       "Ластик",
-      "Стирает пальцем. В GIF и видео стирает сразу во всех кадрах."
+      "Стирает пальцем. В GIF и видео стирает сразу во всех кадрах. Палец закрывает место? Включи в настройках «Кисть выше пальца»."
      ],
      [
       "[data-tool=\"restore\"]",
@@ -7106,6 +7151,17 @@
   });
   document.getElementById('featherRange').addEventListener('input', (e) => {
     state.feather = Number(e.target.value);
+  });
+  const liftToggle = document.getElementById('liftToggle'), liftLength = document.getElementById('liftLength');
+  const updateLift = () => { document.getElementById('liftRow').style.display = lift.on ? '' : 'none'; };
+  const saveLift = () => { updateLift(); try { localStorage.setItem('lift', JSON.stringify(lift)); } catch {} };
+  liftToggle.checked = lift.on;
+  liftLength.value = String(lift.length);
+  updateLift();
+  liftToggle.addEventListener('change', () => { lift.on = liftToggle.checked; saveLift(); });
+  liftLength.addEventListener('input', () => {
+    const v = Number(liftLength.value);
+    if (v >= 10 && v <= 150) { lift.length = v; saveLift(); }
   });
   // − and + around a number; holding a button keeps changing it
   document.querySelectorAll('.stepper').forEach(box => {
