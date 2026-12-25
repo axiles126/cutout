@@ -64,10 +64,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 5px 10px;
+    padding: 2px 8px;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
-    min-height: 46px;
+    min-height: 40px;
     flex-shrink: 0;
   }
 
@@ -100,6 +100,13 @@
     text-overflow: ellipsis;
     max-width: 240px;
   }
+
+  button.status-pill { background: none; font-family: inherit; font-weight: 500; padding: 5px 10px; display: block; min-width: 0; }
+  .status-pill.is-non-png, .status-pill.is-gif, .status-pill.is-video { cursor: pointer; }
+  .frame-menu { position: fixed; top: 44px; left: 8px; z-index: 60; background: var(--surface); }
+  #layersBtn { position: relative; }
+  @media (max-width: 780px) { .layer-count-badge { position: absolute; top: 1px; right: 0; padding: 0 4px; background: var(--surface-2); } .header-actions { gap: 0; } }
+  .layer-count-badge[hidden], .frame-menu[hidden] { display: none; }
 
   .status-pill.is-non-png {
     color: var(--warn);
@@ -216,32 +223,6 @@
   }
 
   /* Format Alert Strip */
-  .format-banner {
-    display: none;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: nowrap;
-    gap: 8px;
-    padding: 4px 10px;
-    background: #141206;
-    border-bottom: 1px solid rgba(250, 204, 21, 0.4);
-    font-size: 11px;
-    color: var(--warn);
-    flex-shrink: 0;
-    overflow-x: auto;
-    white-space: nowrap;
-  }
-
-  .format-banner.show {
-    display: flex;
-  }
-
-  .format-banner.info-media {
-    background: #06131a;
-    border-bottom-color: rgba(56, 189, 248, 0.45);
-    color: var(--info);
-  }
-
   /* Main layout — stays fixed row in landscape so UI NEVER flips */
   .workspace {
     display: flex;
@@ -838,7 +819,6 @@
     .icon-btn svg { width: 16px; height: 16px; }
     .tool-rail { width: 40px; padding: 3px 3px; gap: 2px; }
     .rail-sep { margin: 2px 0; }
-    .format-banner { min-height: 28px; padding: 2px 8px; font-size: 11px; }
   }
 
   /* Keep header actions scrollable on super-narrow screens */
@@ -851,7 +831,8 @@
   <header>
     <div class="brand">
       <div class="brand-title" style="font-size:20px;line-height:1;" aria-label="PNG Cutout">💩</div>
-      <div id="formatBadge" class="status-pill is-png" title="Статус формата активного слоя">PNG</div>
+      <button id="formatBadge" class="status-pill is-png" title="Формат активного слоя">PNG</button>
+      <button id="frameToPng" class="text-btn frame-menu" hidden>Кадр в PNG, без движения</button>
     </div>
     <div class="header-actions">
       <button id="openLayerBtn" class="icon-btn" title="Добавить PNG, JPG, WEBP, GIF или видео">
@@ -878,14 +859,6 @@
       </button>
     </div>
   </header>
-
-  <!-- Format Warning / GIF & Video Banner -->
-  <div id="formatBanner" class="format-banner">
-    <span id="formatBannerText">Файл не в формате PNG — конвертация нужна для прозрачности.</span>
-    <div style="display:flex;gap:6px;align-items:center;">
-      <button id="convertPngBtn" class="text-btn warn">Конвертировать в PNG</button>
-    </div>
-  </div>
 
   <!-- Main Workspace -->
   <div class="workspace">
@@ -1398,9 +1371,6 @@
 
   // UI refs
   const formatBadge = document.getElementById('formatBadge');
-  const formatBanner = document.getElementById('formatBanner');
-  const formatBannerText = document.getElementById('formatBannerText');
-  const convertPngBtn = document.getElementById('convertPngBtn');
   const layerCountBadge = document.getElementById('layerCountBadge');
   const selectionBar = document.getElementById('selectionBar');
   const smartBar = document.getElementById('smartBar');
@@ -2165,6 +2135,7 @@
       stageLayers.appendChild(layer.el);
     });
     layerCountBadge.textContent = String(state.layers.length);
+    layerCountBadge.hidden = state.layers.length < 2;
   }
 
   function updateLayerTransformDOM(layer) {
@@ -2249,7 +2220,6 @@
     if (!layer) {
       formatBadge.className = 'status-pill';
       formatBadge.textContent = 'Нет слоя';
-      formatBanner.classList.remove('show');
       return;
     }
 
@@ -2264,30 +2234,17 @@
 
     if (layer.isVideo) {
       formatBadge.className = 'status-pill is-video';
-      formatBadge.textContent = `ВИДЕО ▶ · ${layer.name}`;
-      formatBanner.className = 'format-banner show info-media';
-      formatBannerText.textContent = `Видео «${layer.name}»: лассо/ластик вырезают фон вживую, палочка включает хромакей по цвету.`;
-      convertPngBtn.textContent = 'Кадр в PNG';
-      convertPngBtn.className = 'text-btn';
+      formatBadge.textContent = `Видео · ${layer.name}`;
     } else if (layer.isGifAnimated) {
       formatBadge.className = 'status-pill is-gif';
-      formatBadge.textContent = `GIF ▶ · ${layer.name}`;
-      formatBanner.className = 'format-banner show info-media';
-      formatBannerText.textContent = `GIF «${layer.name}»: палочка убирает фон в каждом кадре, лассо и ластик режут все кадры сразу.`;
-      convertPngBtn.textContent = 'Кадр в PNG';
-      convertPngBtn.className = 'text-btn';
+      formatBadge.textContent = `GIF · ${layer.name}`;
     } else if (layer.isPng) {
       formatBadge.className = 'status-pill is-png';
-      formatBadge.textContent = `PNG ✓ · ${layer.name}`;
-      formatBanner.className = 'format-banner';
+      formatBadge.textContent = layer.name;
     } else {
       const ext = (layer.mime || layer.name.split('.').pop() || 'файл').replace('image/', '').toUpperCase();
       formatBadge.className = 'status-pill is-non-png';
-      formatBadge.textContent = `${ext} → не PNG`;
-      formatBanner.className = 'format-banner show';
-      formatBannerText.textContent = `Слой «${layer.name}» (${ext}) не PNG. Конвертировать в PNG для прозрачности?`;
-      convertPngBtn.textContent = 'Конвертировать в PNG';
-      convertPngBtn.className = 'text-btn warn';
+      formatBadge.textContent = `${ext} → PNG`;
     }
 
     const scalePct = Math.round(layer.scale * 100);
@@ -2931,7 +2888,7 @@
 
         if (fmt.isGif) toast(`GIF «${file.name}» добавлен — фон можно вырезать прямо по анимации!`);
         else if (!fmt.isPng && state.autoConvert) convertActiveToPng();
-        else if (!fmt.isPng) toast('Открыт не PNG — нажмите «Конвертировать в PNG»');
+        else if (!fmt.isPng) toast('Не PNG: для прозрачности тапни «→ PNG»');
         else toast(`Добавлен PNG слой «${file.name}»`);
         if (onReady && !fmt.isGif) onReady(newLayer);
       };
@@ -5990,7 +5947,15 @@
     toast('Добавлен цветовой слой на задний план');
   });
 
-  convertPngBtn.addEventListener('click', convertActiveToPng);
+  // Turning into PNG: a still picture at once, a GIF or video asks first, since the motion is lost
+  const frameToPng = document.getElementById('frameToPng');
+  formatBadge.addEventListener('click', () => {
+    const l = getActiveLayer();
+    if (!l || l.isPng || l.isFx || l.type === 'color') return;
+    if (l.isGifAnimated || l.isVideo) frameToPng.hidden = !frameToPng.hidden; else convertActiveToPng();
+  });
+  frameToPng.addEventListener('click', () => { frameToPng.hidden = true; convertActiveToPng(); });
+  document.addEventListener('pointerdown', (e) => { if (e.target !== frameToPng && e.target !== formatBadge) frameToPng.hidden = true; }, true);
   undoBtn.addEventListener('click', undo);
   redoBtn.addEventListener('click', redo);
   const exportModal = document.getElementById('exportModal');
@@ -6669,6 +6634,11 @@
    [
     "Верхняя панель",
     [
+     [
+      "",
+      "Значок формата",
+      "Показывает формат и имя слоя. Жёлтый — не PNG: тапни, и слой станет PNG с прозрачностью. У GIF и видео тап предлагает оставить один кадр."
+     ],
      [
       "#layersBtn",
       "Слои",
