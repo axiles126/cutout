@@ -178,7 +178,7 @@ export function createPdfEditor({ toast, download, lift, layerPicture, readPictu
   const stage = q('.pdf-stage'), canvas = q('.pdf-stage > canvas'), ctx = canvas.getContext('2d'), grid = q('.pdf-pages'), options = q('.pdf-options');
 
   let sources = [], pages = [], at = 0, name = '', past = [], future = [], changed = false, busy = false;
-  let tool = 'hand', chosen = -1, view = { k: 1, x: 0, y: 0 }, aim = null, draft = null, whenPicked = null;
+  let tool = 'hand', chosen = -1, view = { k: 1, x: 0, y: 0 }, whole = true, aim = null, draft = null, whenPicked = null;
   const pen = { color: '#1d4ed8', size: 2.5 }, marker = { color: '#ffe600', size: 14 }, type = { color: '#000000', size: 16, family: 'sans', bold: false }, cover = { color: 'auto' };
   // Drawn pages; a turned page is drawn anew
   const drawn = new Map();
@@ -340,6 +340,7 @@ export function createPdfEditor({ toast, download, lift, layerPicture, readPictu
     const p = page();
     if (!p) return;
     const w = stage.clientWidth, h = stage.clientHeight, k = Math.min((w - 16) / p.w, (h - 16) / p.h);
+    whole = true;
     view = { k, x: (w - p.w * k) / 2, y: (h - p.h * k) / 2 };
   }
   /** The page can't be lost behind the edge. */
@@ -524,6 +525,7 @@ export function createPdfEditor({ toast, download, lift, layerPicture, readPictu
       const now = pinchNow(), p = page(), least = Math.min((stage.clientWidth - 16) / p.w, (stage.clientHeight - 16) / p.h) * 0.6;
       const k = Math.max(least, Math.min(12, view.k * now.d / Math.max(1, pinch.d))), grow = k / view.k;
       view = { k, x: now.x - (pinch.x - view.x) * grow, y: now.y - (pinch.y - view.y) * grow };
+      whole = false;
       hold();
       pinch = now;
       draw();
@@ -548,6 +550,7 @@ export function createPdfEditor({ toast, download, lift, layerPicture, readPictu
       const box = { type: 'cover', x: (grab.pt[0] + pt[0]) / 2, y: (grab.pt[1] + pt[1]) / 2, w: Math.abs(dx), h: Math.abs(dy), angle: 0 };
       draft = { item: { ...box, color: cover.color === 'auto' ? 'rgba(56,189,248,0.45)' : cover.color } };
     } else {
+      whole = false;
       view.x = grab.view.x + x - grab.from[0];
       view.y = grab.view.y + y - grab.from[1];
       hold();
@@ -806,7 +809,8 @@ export function createPdfEditor({ toast, download, lift, layerPicture, readPictu
     prev: () => turnTo(at - 1), next: () => turnTo(at + 1),
   };
   root.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => acts[b.dataset.do]()));
-  new ResizeObserver(() => { if (pages.length) { fit(); draw(); } }).observe(stage);
+  // A page enlarged by the user stays as it is when the panels or the keyboard take the room
+  new ResizeObserver(() => { if (pages.length) { if (whole) fit(); else hold(); draw(); } }).observe(stage);
 
   return {
     show() { root.classList.add('show'); refresh(true); loadLibs().catch(() => toast('Редактор PDF не загрузился — проверь интернет')); },
