@@ -1086,6 +1086,9 @@
       </button>
           <button id="zoomFitBtn" class="text-btn">Вписать</button>
         </div>
+        <div class="view-line"><span class="meta-text">Картинка</span>
+          <button id="viewFillBtn" class="text-btn">Во весь экран</button>
+        </div>
         <div class="view-line"><span class="meta-text">Сохранить</span>
           <button id="footerPngBtn" class="text-btn">PNG</button>
           <button id="footerGifBtn" class="text-btn">GIF</button>
@@ -1099,6 +1102,7 @@
       <div id="transformBar" class="transform-bar foldable">
         <button class="fold-btn" title="Спрятать панель" aria-label="Спрятать панель"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
         <span id="transformLayerName" class="meta-text" style="color:#fff;font-weight:600;max-width:110px;overflow:hidden;text-overflow:ellipsis;">Слой</span>
+        <button id="fillLayerBtn" class="text-btn" style="padding:3px 8px;min-height:26px;flex:none;">Во весь экран</button>
         <button id="flipHBtn" class="text-btn" style="padding:3px 8px;min-height:26px;" title="Отразить по горизонтали">⇋</button>
         <button id="flipVBtn" class="text-btn" style="padding:3px 8px;min-height:26px;" title="Отразить по вертикали">⇅</button>
         <button id="mergeDownBtn" class="text-btn" style="padding:3px 8px;min-height:26px;" title="Склеить со слоем ниже">Склеить</button>
@@ -2481,7 +2485,11 @@
     if (!layer) return;
     const sx = state.stageW / layer.width;
     const sy = state.stageH / layer.height;
-    layer.scale = mode === 'cover' ? Math.max(sx, sy) : Math.min(sx, sy);
+    // A turned picture must reach the corners too
+    const r = (layer.rotation || 0) * Math.PI / 180, c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
+    layer.scale = mode === 'cover'
+      ? Math.max((state.stageW * c + state.stageH * s) / layer.width, (state.stageW * s + state.stageH * c) / layer.height)
+      : Math.min(sx, sy);
     centerLayer(layer);
     updateStatusAndInfo();
     renderLayersModalList();
@@ -6819,6 +6827,10 @@
   document.getElementById('modalRotRight').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerRotation(l, (l.rotation || 0) + 15); });
   document.getElementById('modalRotReset').addEventListener('click', () => setLayerRotation(getActiveLayer(), 0));
   document.getElementById('centerLayerBtn').addEventListener('click', () => centerLayer(getActiveLayer()));
+  ['fillLayerBtn', 'viewFillBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => {
+    const l = getActiveLayer();
+    if (l) fitLayerToStage(l, 'cover'); else toast('Сначала добавь картинку');
+  }));
   document.getElementById('fitLayerBtn').addEventListener('click', () => fitLayerToStage(getActiveLayer(), 'contain'));
 
   document.getElementById('modalScaleRange').addEventListener('input', (e) => setLayerScale(getActiveLayer(), Number(e.target.value) / 100));
@@ -6873,7 +6885,7 @@
      [
       "[data-tool=\"move\"]",
       "Сдвиг и размер",
-      "Один палец двигает слой, два меняют размер и поворот."
+      "Один палец двигает слой, два меняют размер и поворот. «Во весь экран» растягивает картинку до краёв."
      ],
      [
       "[data-tool=\"nails\"]",
