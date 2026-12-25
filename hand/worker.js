@@ -181,6 +181,21 @@ function findNails(net, px, w, h, hint) {
   return result.filter(n => n.length * n.width > usual * 0.17).slice(0, 20);
 }
 
+/** Quick look at each fingertip for the live camera. A finger is the tip, its direction and the length of the last joint. */
+function lookAtFingers(net, px, w, h, fingers) {
+  return fingers.map(f => {
+    const c = Math.cos(f.angle), s = Math.sin(f.angle), r = f.len * 1.25, k = 128 / (2 * r);
+    const left = f.x + c * f.len * 0.1 - r, top = f.y + s * f.len * 0.1 - r;
+    const seen = netPieces(runNet(net, samplePart(px, w, h, left, top, 1 / k, 128, 128)))
+      .map(n => ({ ...n, cx: left + n.cx * 2 / k, cy: top + n.cy * 2 / k, length: n.length * 2 / k, width: n.width * 2 / k }))
+      .filter(n => Math.hypot(n.cx - f.x, n.cy - f.y) < f.len * 0.75 && Math.cos(n.angle - f.angle) > 0.5
+        && n.width > f.len * 0.2 && n.width < f.len * 1.1);
+    const best = Math.max(0, ...seen.map(n => n.score));
+    // The nail of the next finger may peek into the window
+    return seen.filter(n => n.score > best * 0.4).sort((a, b) => Math.hypot(a.cx - f.x, a.cy - f.y) - Math.hypot(b.cx - f.x, b.cy - f.y))[0] || null;
+  });
+}
+
 // ---- Rings: remove the background, level the band, stone on top ----
 
 function cutRing(px, w, h, maxSide) {
@@ -444,6 +459,7 @@ self.onmessage = async ({ data }) => {
   try {
     let result = null;
     if (kind === 'nails') result = findNails(await loadNet(), px, w, h, data.hint);
+    else if (kind === 'fingers') result = lookAtFingers(await loadNet(), px, w, h, data.fingers);
     else {
       const ring = kind === 'ring' ? cutRing(px, w, h, 512) : { px, w, h };
       if (ring) {
