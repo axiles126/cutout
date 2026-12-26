@@ -664,20 +664,56 @@
   .switch:checked { background: var(--info); }
   .switch:checked::after { transform: translateX(16px); }
 
+  /* Layers and groups: a panel that slides in from the right */
+  .layers-panel {
+    position: absolute; right: 0; top: 0; bottom: 0; z-index: 31;
+    width: min(350px, 92%);
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 10px;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    transform: translateX(105%); visibility: hidden;
+    transition: transform 0.18s ease, visibility 0s 0.18s;
+  }
+  .layers-panel.show { transform: none; visibility: visible; transition: transform 0.18s ease; }
+  .layers-panel [hidden] { display: none !important; }
+  .rail-auto.layers-open .stage-wrap :is(.draw-bar, .selection-bar, .transform-bar, .panel-tab) { display: none !important; }
+  .panel-line { display: flex; gap: 6px; flex-wrap: wrap; }
+  .panel-line > .text-btn { flex: 1 1 auto; }
+  .layers-panel .text-btn { padding: 6px 10px; }
+  .layers-panel select { min-width: 0; min-height: 32px; flex: 1 1 110px; padding: 4px 6px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 12px; }
+  .panel-more { border-top: 1px solid var(--border); padding-top: 8px; font-size: 12px; }
+  .panel-more summary { padding: 4px 0; color: var(--muted); cursor: pointer; }
+  .panel-more[open] > :not(summary) { margin-top: 8px !important; }
+  .layer-group { flex: none; border: 1px solid var(--border); border-radius: 10px; }
+  .layer-group.current { border-color: var(--info); }
+  .layer-group.active { box-shadow: inset 0 0 0 1px var(--info); }
+  .group-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 4px; cursor: pointer; }
+  .group-head > .icon-btn { min-width: 28px; min-height: 28px; padding: 4px; }
+  .group-acts { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 8px 8px; }
+  .layers-panel .group-acts .text-btn { flex: 1 1 auto; padding: 4px 8px; min-height: 32px; font-size: 12px; }
+  .group-rows { display: flex; flex-direction: column; gap: 4px; padding: 0 6px 6px 14px; }
+  .layer-row.off > *, .group-head.off > .layer-meta, .group-head.off > .layer-thumb { opacity: 0.5; }
+  .layer-tick { flex: none; width: 20px; height: 20px; margin-left: 4px; border: 1px solid var(--muted); border-radius: 6px; font-size: 13px; line-height: 18px; text-align: center; }
+  .layer-tick.on { background: var(--info); border-color: var(--info); color: #000; }
+
   /* Layers List */
   .layers-list {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    max-height: 42dvh;
+    flex: 1 1 auto;
+    min-height: 150px;
     overflow-y: auto;
   }
 
   .layer-row {
+    flex: none;
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px 10px;
+    padding: 5px 8px;
     border: 1px solid var(--border);
     border-radius: 10px;
     background: var(--surface-2);
@@ -1127,6 +1163,75 @@
         <button id="fitLayerBtn" class="text-btn" style="padding:3px 8px;min-height:26px;">Вписать</button>
       </div>
     </main>
+<!-- Layers and groups -->
+<aside id="layersModal" class="layers-panel" aria-labelledby="layersTitle">
+    <div class="modal-head">
+      <h2 id="layersTitle" class="modal-title">Слои и группы</h2>
+      <button id="closeLayersBtn" class="icon-btn" title="Закрыть">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="panel-line">
+      <button id="newGroupBtn" class="text-btn">+ Группа</button>
+      <button id="pickBtn" class="text-btn">☑ Отметить</button>
+      <button id="stepBackBtn" class="text-btn" hidden>↶ Вернуть</button>
+    </div>
+    <div id="pickBar" class="panel-line" hidden></div>
+    <div id="layersList" class="layers-list"></div>
+    <button id="mergeAllBtn" class="text-btn primary">Склеить всё в одну картинку</button>
+
+    <details class="panel-more">
+    <summary>Добавить: фото, ссылка, эффект</summary>
+    <div class="panel-line">
+      <button id="addImgLayerBtn" class="text-btn primary" style="flex:1;">+ Фото / GIF / Видео</button>
+      <button id="addBgLayerBtn" class="text-btn" style="flex:1;">+ На задний план</button>
+      <button id="addColorLayerBtn" class="text-btn" title="Добавить цветовой слой">+ Цвет</button>
+    </div>
+    <form id="linkForm" style="display:flex;gap:6px;" novalidate>
+      <input id="linkInput" type="url" inputmode="url" autocomplete="off" placeholder="Ссылка на картинку, GIF или видео" aria-label="Ссылка на картинку" style="flex:1;min-width:0;background:transparent;color:inherit;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font:inherit;font-size:16px;">
+      <button id="linkBtn" class="text-btn" type="submit">+ По ссылке</button>
+    </form>
+    <div class="fx-row">
+      <select id="fxSelect" aria-label="Добавить эффект"><option value="">✨ Добавить эффект…</option></select>
+      <select id="fxPlace" aria-label="Куда добавить эффект"><option value="front">Поверх</option><option value="back">Сзади</option></select>
+    </div>
+
+    </details>
+    <details class="panel-more">
+    <summary>Размер, поворот, прозрачность</summary>
+      <div class="setting-label">
+        <span>Размер</span>
+        <strong id="modalScaleVal">100%</strong>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="modalScaleDown" class="text-btn" style="padding:3px 10px;">−</button>
+        <input id="modalScaleRange" type="range" min="10" max="300" value="100">
+        <button id="modalScaleUp" class="text-btn" style="padding:3px 10px;">+</button>
+      </div>
+
+      <div class="setting-label">
+        <span>Поворот</span>
+        <strong id="modalRotVal">0°</strong>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="modalRotLeft" class="text-btn" style="padding:3px 9px;" title="−15°">↺</button>
+        <input id="modalRotRange" type="range" min="-180" max="180" value="0">
+        <button id="modalRotRight" class="text-btn" style="padding:3px 9px;" title="+15°">↻</button>
+        <button id="modalRotReset" class="text-btn" style="padding:3px 8px;" title="Сбросить поворот">0°</button>
+      </div>
+
+      <div id="layerLook">
+      <div class="setting-label">
+        <span>Прозрачность</span>
+        <strong id="modalOpacityVal">100%</strong>
+      </div>
+      <input id="modalOpacityRange" type="range" min="5" max="100" value="100">
+      <div class="setting-label"><span>Режим наложения</span></div>
+      <div id="blendModes" class="draw-row" style="flex-wrap:wrap;"></div>
+      </div>
+    </details>
+</aside>
   </div>
 
   <!-- Footer -->
@@ -1192,65 +1297,6 @@
     <div style="display:flex;gap:8px;justify-content:flex-end;">
       <button id="textCancelBtn" class="text-btn">Отмена</button>
       <button id="textOkBtn" class="text-btn primary">Добавить</button>
-    </div>
-  </div>
-</div>
-
-<!-- Layers Modal -->
-<div id="layersModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="layersTitle">
-  <div class="modal">
-    <div class="modal-head">
-      <h2 id="layersTitle" class="modal-title">Слои (сверху — передний план)</h2>
-      <button id="closeLayersBtn" class="icon-btn" title="Закрыть">
-        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
-    </div>
-
-    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-      <button id="addImgLayerBtn" class="text-btn primary" style="flex:1;">+ Фото / GIF / Видео</button>
-      <button id="addBgLayerBtn" class="text-btn" style="flex:1;">+ На задний план</button>
-      <button id="addColorLayerBtn" class="text-btn" title="Добавить цветовой слой">+ Цвет</button>
-    </div>
-    <form id="linkForm" style="display:flex;gap:6px;" novalidate>
-      <input id="linkInput" type="url" inputmode="url" autocomplete="off" placeholder="Ссылка на картинку, GIF или видео" aria-label="Ссылка на картинку" style="flex:1;min-width:0;background:transparent;color:inherit;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font:inherit;font-size:16px;">
-      <button id="linkBtn" class="text-btn" type="submit">+ По ссылке</button>
-    </form>
-    <div class="fx-row">
-      <select id="fxSelect" aria-label="Добавить эффект"><option value="">✨ Добавить эффект…</option></select>
-      <select id="fxPlace" aria-label="Куда добавить эффект"><option value="front">Поверх</option><option value="back">Сзади</option></select>
-    </div>
-
-    <div id="layersList" class="layers-list"></div>
-
-    <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
-      <div class="setting-label">
-        <span>Размер активного слоя</span>
-        <strong id="modalScaleVal">100%</strong>
-      </div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <button id="modalScaleDown" class="text-btn" style="padding:3px 10px;">−</button>
-        <input id="modalScaleRange" type="range" min="10" max="300" value="100">
-        <button id="modalScaleUp" class="text-btn" style="padding:3px 10px;">+</button>
-      </div>
-
-      <div class="setting-label">
-        <span>Поворот активного слоя</span>
-        <strong id="modalRotVal">0°</strong>
-      </div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <button id="modalRotLeft" class="text-btn" style="padding:3px 9px;" title="−15°">↺</button>
-        <input id="modalRotRange" type="range" min="-180" max="180" value="0">
-        <button id="modalRotRight" class="text-btn" style="padding:3px 9px;" title="+15°">↻</button>
-        <button id="modalRotReset" class="text-btn" style="padding:3px 8px;" title="Сбросить поворот">0°</button>
-      </div>
-
-      <div class="setting-label">
-        <span>Прозрачность активного слоя</span>
-        <strong id="modalOpacityVal">100%</strong>
-      </div>
-      <input id="modalOpacityRange" type="range" min="5" max="100" value="100">
-      <div class="setting-label"><span>Режим наложения</span></div>
-      <div id="blendModes" class="draw-row" style="flex-wrap:wrap;"></div>
     </div>
   </div>
 </div>
@@ -2386,7 +2432,7 @@
     for (let i = 0; i < state.layers.length; i++) {
       const l = state.layers[i];
       if (l.isVideo) renderVideoLayerFrame(l);
-      else if (l.isFx) renderFxLayerFrame(l, tSec, dt);
+      else if (l.isFx) { if (!baking) renderFxLayerFrame(l, tSec, dt); }
       else if (l.isGifAnimated) advanceGif(l, nowMs);
     }
     const active = getActiveLayer();
@@ -2432,6 +2478,8 @@
   }
 
   function syncStageLayersDOM() {
+    gatherGroups();
+    boxEpoch++;
     stageLayers.innerHTML = '';
     state.layers.forEach((layer, idx) => {
       layer.el.style.zIndex = String(idx + 1);
@@ -2449,6 +2497,7 @@
 
   function updateLayerTransformDOM(layer) {
     if (!layer) return;
+    if (layer.isGroup) { applyFrame(layer); return; }
     layer.el.style.width = `${layer.width}px`;
     layer.el.style.height = `${layer.height}px`;
     layer.el.style.opacity = String(layer.opacity);
@@ -2556,10 +2605,11 @@
       formatBadge.textContent = `${ext} → PNG`;
     }
 
-    const scalePct = Math.round(layer.scale * 100);
+    const target = moveTarget() || layer;
+    const scalePct = Math.round(target.scale * 100);
     const opPct = Math.round(layer.opacity * 100);
-    const rotDeg = Math.round(layer.rotation || 0);
-    transformLayerName.textContent = layer.name;
+    const rotDeg = Math.round(target.rotation || 0);
+    transformLayerName.textContent = target.name;
     layerScaleRange.value = String(Math.min(300, Math.max(10, scalePct)));
     layerScaleVal.textContent = `${scalePct}%`;
     document.getElementById('layerRotRange').value = String(rotDeg);
@@ -2586,92 +2636,160 @@
     transformBar.classList.toggle('show', state.tool === 'move' && Boolean(layer));
   }
 
-  function renderLayersModalList() {
-    layersList.innerHTML = '';
+  // ---- Groups of layers ----
+  // Layers of one group always lie next to each other in state.layers. A whole group is moved through
+  // its frame: an object with the place and size of a layer, whose changes are repeated on every member.
+  state.groups = [];
+  let whole = null;        // { id, at }: the group taken as a whole; holds while layer `at` stays active
+  let picking = null;      // Set of ticked layer ids, null when not ticking
+  let backStep = null;     // what the layers were before the last deletion or merge
+  let importInto = null;   // group the next opened file goes to
+  let baking = false;
+  let boxEpoch = 0;
+
+  const groupById = (id) => state.groups.find(g => g.id === id) || null;
+  const membersOf = (id) => state.layers.filter(l => l.group === id);
+  const wholeGroup = () => (whole && whole.at === state.activeLayerId ? groupById(whole.id) : null);
+  /** The group being worked on: taken as a whole or holding the active layer. */
+  const currentGroup = () => wholeGroup() || groupById(getActiveLayer()?.group);
+  /** What the move tool works with: the active layer or the frame of the whole group. */
+  const moveTarget = () => { const g = wholeGroup(); return g ? groupFrame(g) : getActiveLayer(); };
+
+  function createGroup() {
+    let n = 1;
+    while (state.groups.some(g => g.name === `Группа ${n}`)) n++;
+    const g = { id: uid(), name: `Группа ${n}`, open: true, rotation: 0, scale: 1, flipX: false, flipY: false };
+    state.groups.push(g);
+    return g;
+  }
+
+  /** Runs of layers that move past each other as one: a group or a single loose layer. */
+  function layerUnits() {
+    const units = [];
+    state.layers.forEach(l => {
+      const last = units[units.length - 1];
+      if (l.group && last && last[0].group === l.group) last.push(l); else units.push([l]);
+    });
+    return units;
+  }
+
+  /** Brings the members of every group together, at the place of the topmost one. */
+  function gatherGroups() {
+    const out = [], done = new Set();
     for (let i = state.layers.length - 1; i >= 0; i--) {
-      const layer = state.layers[i];
-      const row = document.createElement('div');
-      row.className = 'layer-row' + (layer.id === state.activeLayerId ? ' active' : '');
-
-      const thumb = document.createElement('div');
-      thumb.className = 'layer-thumb';
-      if (layer.type === 'color') {
-        thumb.style.background = layer.color;
-      } else {
-        const tc = document.createElement('canvas');
-        tc.width = 48; tc.height = 48;
-        const tctx = tc.getContext('2d');
-        tctx.translate(24, 24);
-        tctx.scale(layer.flipX ? -1 : 1, layer.flipY ? -1 : 1);
-        tctx.drawImage(layer.canvas, -24, -24, 48, 48);
-        thumb.appendChild(tc);
-      }
-
-      const meta = document.createElement('div');
-      meta.className = 'layer-meta';
-      const title = document.createElement('div');
-      title.className = 'layer-name';
-      title.textContent = layer.name;
-      const sub = document.createElement('div');
-      sub.className = 'layer-sub';
-      const tag = layer.isFx ? 'ЭФФЕКТ ▶' : layer.isVideo ? 'ВИДЕО ▶' : layer.isGifAnimated ? 'GIF ▶' : layer.type === 'color' ? 'ЦВЕТ' : layer.isPng ? 'PNG' : 'НЕ PNG';
-      const posLabel = i === state.layers.length - 1 ? 'передний' : i === 0 ? 'задний' : 'средний';
-      sub.textContent = `${tag} · ${Math.round(layer.scale * 100)}% · ${posLabel}`;
-      meta.appendChild(title);
-      meta.appendChild(sub);
-
-      const ctrls = document.createElement('div');
-      ctrls.className = 'layer-ctrls';
-
-      const visBtn = document.createElement('button');
-      visBtn.className = 'icon-btn';
-      visBtn.title = layer.visible ? 'Скрыть' : 'Показать';
-      visBtn.innerHTML = layer.visible
-        ? '<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
-        : '<svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
-      visBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        layer.visible = !layer.visible;
-        updateLayerTransformDOM(layer);
-        renderLayersModalList();
-      });
-
-      const upBtn = document.createElement('button');
-      upBtn.className = 'icon-btn';
-      upBtn.title = 'Выше (на передний план)';
-      upBtn.disabled = i === state.layers.length - 1;
-      upBtn.innerHTML = '<svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg>';
-      upBtn.addEventListener('click', (e) => { e.stopPropagation(); moveLayer(layer.id, 1); });
-
-      const downBtn = document.createElement('button');
-      downBtn.className = 'icon-btn';
-      downBtn.title = 'Ниже (на задний план)';
-      downBtn.disabled = i === 0;
-      downBtn.innerHTML = '<svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>';
-      downBtn.addEventListener('click', (e) => { e.stopPropagation(); moveLayer(layer.id, -1); });
-
-      const delBtn = document.createElement('button');
-      delBtn.className = 'icon-btn danger';
-      delBtn.title = 'Удалить слой';
-      delBtn.disabled = state.layers.length <= 1;
-      delBtn.innerHTML = '<svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
-      delBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteLayer(layer.id); });
-
-      ctrls.appendChild(visBtn);
-      ctrls.appendChild(upBtn);
-      ctrls.appendChild(downBtn);
-      ctrls.appendChild(delBtn);
-
-      row.appendChild(thumb);
-      row.appendChild(meta);
-      row.appendChild(ctrls);
-      row.addEventListener('click', () => selectLayer(layer.id));
-      layersList.appendChild(row);
+      const l = state.layers[i];
+      if (l.group && !groupById(l.group)) l.group = null;
+      if (!l.group) { out.unshift(l); continue; }
+      if (done.has(l.group)) continue;
+      done.add(l.group);
+      out.unshift(...membersOf(l.group));
     }
+    state.layers = out;
+  }
+
+  /** Puts a layer on top of its group, or over everything. */
+  function insertLayer(layer, groupId) {
+    const last = groupId ? state.layers.map(l => l.group).lastIndexOf(groupId) : -1;
+    layer.group = groupId || null;
+    if (last < 0) state.layers.push(layer); else state.layers.splice(last + 1, 0, layer);
+  }
+
+  const dropEmptyGroups = () => { state.groups = state.groups.filter(g => membersOf(g.id).length); };
+
+  function layersChanged() {
+    clearSelection();
+    syncStageLayersDOM();
+    updateStatusAndInfo();
+    renderLayersModalList();
+    renderOverlay();
+  }
+
+  /** Box of what is drawn on the layer, in its own pixels. */
+  function contentBox(layer) {
+    if (layer.type !== 'raster') return { x: 0, y: 0, w: layer.width, h: layer.height };
+    if (layer.boxEpoch !== boxEpoch) { layer.boxEpoch = boxEpoch; layer.box = opaqueBounds(layer.canvas); }
+    return layer.box;
+  }
+
+  /** Bounds of the layers in axes turned by `deg`; the middle is given in stage units. */
+  function layersBounds(list, deg) {
+    const solid = list.some(l => !l.isFx) ? list.filter(l => !l.isFx) : list;
+    const a = -deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    solid.forEach(layer => {
+      const box = contentBox(layer);
+      if (!box) return;
+      [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([i, j]) => {
+        const p = layerToStagePt({ x: box.x + box.w * i, y: box.y + box.h * j }, layer);
+        const x = p.x * c - p.y * s, y = p.x * s + p.y * c;
+        l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y);
+      });
+    });
+    if (r <= l || b <= t) return null;
+    const mx = (l + r) / 2, my = (t + b) / 2;
+    return { cx: mx * c + my * s, cy: my * c - mx * s, w: r - l, h: b - t };
+  }
+
+  function groupFrame(g) {
+    const all = membersOf(g.id), seen = all.filter(l => l.visible);
+    const box = layersBounds(seen.length ? seen : all, g.rotation);
+    if (!box) return null;
+    const { scale, rotation, flipX, flipY } = g;
+    const frame = {
+      isGroup: true, group: g, name: g.name, visible: seen.length > 0,
+      width: box.w / scale, height: box.h / scale, x: box.cx - box.w / 2, y: box.cy - box.h / 2, scale, rotation, flipX, flipY,
+    };
+    frame.from = { ...frame };
+    return frame;
+  }
+
+  /** Repeats the changes of the frame on every layer of the group. */
+  function applyFrame(frame) {
+    const from = frame.from, k = frame.scale / from.scale;
+    const mx = Boolean(frame.flipX) !== Boolean(from.flipX), my = Boolean(frame.flipY) !== Boolean(from.flipY);
+    const middle = (o) => ({ x: o.x + o.width * o.scale / 2, y: o.y + o.height * o.scale / 2 });
+    const turn = (v, deg) => {
+      const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+      return { x: v.x * c - v.y * s, y: v.x * s + v.y * c };
+    };
+    const c0 = middle(from), c1 = middle(frame);
+    hand.placing = true; // nails and rings are members too, they needn't follow their photo
+    membersOf(frame.group.id).forEach(l => {
+      const m = middle(l), v = turn({ x: m.x - c0.x, y: m.y - c0.y }, -from.rotation);
+      if (mx) { v.x = -v.x; l.flipX = !l.flipX; }
+      if (my) { v.y = -v.y; l.flipY = !l.flipY; }
+      let angle = (l.rotation || 0) - from.rotation;
+      if (mx !== my) angle = -angle;
+      const to = turn(v, frame.rotation);
+      l.scale *= k;
+      l.rotation = normalizeAngle(frame.rotation + angle);
+      l.x = c1.x + to.x * k - l.width * l.scale / 2;
+      l.y = c1.y + to.y * k - l.height * l.scale / 2;
+      updateLayerTransformDOM(l);
+    });
+    hand.placing = false;
+    const { scale, rotation, flipX, flipY } = frame;
+    Object.assign(frame.group, { scale, rotation, flipX, flipY });
+    frame.from = { ...frame, from: null };
+  }
+
+  function selectGroup(id) {
+    settle();
+    const g = groupById(id);
+    if (!g) return;
+    const list = membersOf(id);
+    if (list.length && !list.some(l => l.id === state.activeLayerId)) state.activeLayerId = list[list.length - 1].id;
+    whole = { id, at: state.activeLayerId };
+    clearSelection();
+    if (state.tool !== 'move') setTool('move');
+    updateStatusAndInfo();
+    renderLayersModalList();
+    renderOverlay();
   }
 
   function selectLayer(id) {
     settle();
+    whole = null;
     state.activeLayerId = id;
     clearSelection();
     updateStatusAndInfo();
@@ -2679,41 +2797,438 @@
     renderOverlay();
   }
 
-  function moveLayer(id, dir) {
-    const idx = state.layers.findIndex(l => l.id === id);
-    if (idx < 0) return;
-    const nextIdx = idx + dir;
-    if (nextIdx < 0 || nextIdx >= state.layers.length) return;
-    const [item] = state.layers.splice(idx, 1);
-    state.layers.splice(nextIdx, 0, item);
+  function moveUnit(first, dir) {
+    const units = layerUnits(), i = units.findIndex(u => u.includes(first)), j = i + dir;
+    if (i < 0 || j < 0 || j >= units.length) return;
+    [units[i], units[j]] = [units[j], units[i]];
+    state.layers = units.flat();
     syncStageLayersDOM();
     renderLayersModalList();
-    toast(dir > 0 ? 'Слой перемещён выше' : 'Слой перемещён ниже');
+  }
+
+  function moveLayer(id, dir) {
+    const idx = state.layers.findIndex(l => l.id === id), layer = state.layers[idx];
+    if (!layer) return;
+    if (!layer.group) { moveUnit(layer, dir); return; }
+    const other = state.layers[idx + dir];
+    if (!other || other.group !== layer.group) return;
+    state.layers[idx] = other;
+    state.layers[idx + dir] = layer;
+    syncStageLayersDOM();
+    renderLayersModalList();
+  }
+
+  // ---- Deleting and merging, with one step back ----
+
+  function rememberStep() {
+    forgetStep();
+    backStep = {
+      layers: state.layers.slice(), active: state.activeLayerId, removed: [], made: [],
+      groups: state.groups.map(g => ({ ...g })), owner: new Map(state.layers.map(l => [l, l.group])),
+    };
+  }
+
+  function forgetStep() {
+    if (!backStep) return;
+    backStep.removed.forEach(l => { if (l.isVideo) URL.revokeObjectURL(l.objectUrl); });
+    backStep = null;
+  }
+
+  function takeOut(list) {
+    state.layers = state.layers.filter(l => !list.includes(l));
+    list.forEach(l => { if (l.isVideo) { try { l.videoEl.pause(); } catch {} } });
+    backStep.removed.push(...list);
+  }
+
+  function stepBack() {
+    if (!backStep) return;
+    settle();
+    const step = backStep;
+    backStep = null;
+    const kept = step.layers.filter(l => state.layers.includes(l) || step.removed.includes(l));
+    const added = state.layers.filter(l => !kept.includes(l) && !step.made.includes(l));
+    const newer = state.groups.filter(g => added.some(l => l.group === g.id) && !step.groups.some(o => o.id === g.id));
+    kept.forEach(l => { l.group = step.owner.get(l); });
+    state.groups = [...step.groups, ...newer];
+    state.layers = [...kept, ...added];
+    state.activeLayerId = state.layers.some(l => l.id === step.active) ? step.active : state.layers[state.layers.length - 1].id;
+    whole = null;
+    step.removed.forEach(l => { if (l.isVideo) l.videoEl.play().catch(() => {}); });
+    layersChanged();
+    toast('Вернул как было');
+  }
+
+  function afterRemoval(index) {
+    if (!state.layers.length) {
+      const blank = createCanvasLayerObj({ name: 'Слой 1', w: state.stageW, h: state.stageH });
+      blank.isDrawing = true;
+      state.layers = [blank];
+      backStep.made.push(blank);
+    }
+    if (!getActiveLayer()) {
+      state.activeLayerId = state.layers[Math.min(Math.max(0, index), state.layers.length - 1)].id;
+    }
+    if (state.tool === 'nails') openHand();
+    layersChanged();
   }
 
   function deleteLayer(id) {
     settle();
     finishStroke();
-    if (state.layers.length <= 1) return;
-    const idx = state.layers.findIndex(l => l.id === id);
-    if (idx < 0) return;
-    const removed = state.layers[idx];
-    if (removed.isVideo) {
-      try { removed.videoEl.pause(); URL.revokeObjectURL(removed.objectUrl); } catch {}
-    }
+    const idx = state.layers.findIndex(l => l.id === id), layer = state.layers[idx];
+    if (!layer || state.layers.length <= 1) return;
+    rememberStep();
     // Nails and rings go away together with their photo
-    const rest = state.layers.filter(l => l !== removed && l.attachedTo !== removed);
-    if (!rest.length) return;
-    state.layers = rest;
-    if (!rest.some(l => l.id === state.activeLayerId)) {
-      state.activeLayerId = (rest.includes(removed.attachedTo) ? removed.attachedTo : rest[Math.min(idx, rest.length - 1)]).id;
-    }
-    if (state.tool === 'nails') openHand();
-    syncStageLayersDOM();
-    updateStatusAndInfo();
-    renderLayersModalList();
-    renderOverlay();
+    takeOut(state.layers.filter(l => l === layer || l.attachedTo === layer));
+    if (id === state.activeLayerId && state.layers.includes(layer.attachedTo)) state.activeLayerId = layer.attachedTo.id;
+    afterRemoval(idx);
     toast('Слой удалён');
+  }
+
+  function deleteGroup(id) {
+    settle();
+    const g = groupById(id), list = membersOf(id);
+    if (!g) return;
+    rememberStep();
+    const idx = state.layers.indexOf(list[0]);
+    takeOut(list);
+    state.groups = state.groups.filter(o => o !== g);
+    afterRemoval(idx);
+    toast(`«${g.name}» удалена`);
+  }
+
+  function ungroup(id) {
+    const g = groupById(id);
+    if (!g) return;
+    rememberStep();
+    membersOf(id).forEach(l => { l.group = null; });
+    state.groups = state.groups.filter(o => o !== g);
+    whole = null;
+    layersChanged();
+    toast(`«${g.name}» разобрана, картинки остались`);
+  }
+
+  function joinGroups(from, into) {
+    const a = groupById(from), b = groupById(into);
+    if (!a || !b) return;
+    rememberStep();
+    membersOf(from).forEach(l => { l.group = into; });
+    state.groups = state.groups.filter(g => g !== a);
+    gatherGroups();
+    selectGroup(into);
+    layersChanged();
+    toast(`«${a.name}» теперь в «${b.name}»`);
+  }
+
+  /** Moves the ticked layers: to a new group, to group `target`, or out of groups. */
+  function sendPicked(target) {
+    const list = state.layers.filter(l => picking && picking.has(l.id));
+    if (!list.length) { toast('Отметь картинки в списке'); return; }
+    rememberStep();
+    const g = target === 'new' ? createGroup() : groupById(target);
+    if (target === 'new') {
+      list.forEach(l => { l.group = g.id; });
+    } else if (g) {
+      const moving = list.filter(l => l.group !== g.id);
+      state.layers = state.layers.filter(l => !moving.includes(l));
+      moving.forEach(l => insertLayer(l, g.id));
+    } else {
+      // Out of the group means right above it
+      list.filter(l => l.group).reverse().forEach(l => {
+        const at = state.layers.map(o => o.group).lastIndexOf(l.group);
+        state.layers.splice(state.layers.indexOf(l), 1);
+        l.group = null;
+        state.layers.splice(at, 0, l);
+      });
+    }
+    picking = null;
+    gatherGroups();
+    dropEmptyGroups();
+    if (g) selectGroup(g.id);
+    layersChanged();
+    toast(g ? `В «${g.name}»: ${membersOf(g.id).length}` : 'Теперь вне групп');
+  }
+
+  // ---- Merging into one picture; moving pictures give a moving one ----
+
+  const BAKE_FRAMES = 120, BAKE_BYTES = 160e6;
+
+  /** Moments when the merged picture changes, ms, and the length of its loop. */
+  function bakeTimes(list) {
+    const gifs = list.filter(l => l.isGifAnimated && l.frames.length > 1), hasFx = list.some(l => l.isFx);
+    if (!gifs.length && !hasFx) return { times: [0], total: 0 };
+    const long = gifs.map(l => Math.round(l.frames.reduce((s, f) => s + f.delay, 0)));
+    const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+    // Loops of different length meet again at their common multiple
+    let total = long.reduce((a, b) => (a / gcd(a, b)) * b, 1);
+    if (total > 8000) total = Math.max(...long);
+    if (hasFx) total = Math.max(3000, long.length ? total : 0);
+    const marks = new Set([0]);
+    gifs.forEach(l => {
+      for (let t = 0, i = l.frameIdx; t < total; i = (i + 1) % l.frames.length) { marks.add(Math.round(t)); t += l.frames[i].delay; }
+    });
+    if (hasFx) for (let t = 0; t < total; t += 80) marks.add(t);
+    let times = [...marks].sort((a, b) => a - b).filter((t, i, all) => !i || t - all[i - 1] >= 20);
+    if (times.length > BAKE_FRAMES) times = Array.from({ length: BAKE_FRAMES }, (_, i) => Math.round(i * total / BAKE_FRAMES));
+    return { times, total };
+  }
+
+  async function bakeLayers(list, name) {
+    const area = layersBounds(list, 0);
+    if (!area) return null;
+    if (list.some(l => l.isFx)) {
+      // An effect covers the whole stage
+      const l = Math.min(0, area.cx - area.w / 2), t = Math.min(0, area.cy - area.h / 2);
+      const r = Math.max(state.stageW, area.cx + area.w / 2), b = Math.max(state.stageH, area.cy + area.h / 2);
+      Object.assign(area, { cx: (l + r) / 2, cy: (t + b) / 2, w: r - l, h: b - t });
+    }
+    const { times, total } = bakeTimes(list), moving = times.length > 1;
+    // Pictures shrunk on the stage keep their detail
+    let k = Math.min(3, Math.max(1, ...list.filter(l => !l.isFx).map(l => 1 / l.scale)));
+    k = Math.min(k, (moving ? 1400 : 4096) / Math.max(area.w, area.h));
+    if (moving) k = Math.min(k, Math.sqrt(BAKE_BYTES / (times.length * 4 * area.w * area.h)));
+    const w = Math.max(1, Math.ceil(area.w * k)), h = Math.max(1, Math.ceil(area.h * k));
+    const x = area.cx - area.w / 2, y = area.cy - area.h / 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingQuality = 'high';
+    // GIFs are drawn from copies, so the stage goes on playing
+    const copies = list.map(l => {
+      if (!l.isGifAnimated) return l;
+      const c = document.createElement('canvas');
+      c.width = l.width; c.height = l.height;
+      return { ...l, canvas: c, ctx: c.getContext('2d', { willReadFrequently: true }), start: l.frameIdx, frameIdx: -1 };
+    });
+    const began = performance.now() / 1000;
+    const showAt = (l, t, step) => {
+      if (l.isFx) { if (moving) renderFxLayerFrame(l, began + t / 1000, step / 1000); return; }
+      if (!l.isGifAnimated) return;
+      const loop = l.frames.reduce((s, f) => s + f.delay, 0);
+      let i = l.start, left = loop > 0 ? (t + 0.5) % loop : 0;
+      while (left >= l.frames[i].delay && l.frames.length > 1) { left -= l.frames[i].delay; i = (i + 1) % l.frames.length; }
+      if (i !== l.frameIdx) { l.frameIdx = i; renderGifLayer(l); }
+    };
+    const frames = [];
+    for (let n = 0; n < times.length; n++) {
+      copies.forEach(l => showAt(l, times[n], n ? times[n] - times[n - 1] : 50));
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.setTransform(k, 0, 0, k, -x * k, -y * k);
+      copies.forEach(l => drawLayerTo(ctx, l));
+      if (moving) frames.push({ data: ctx.getImageData(0, 0, w, h).data, delay: (n + 1 < times.length ? times[n + 1] : total) - times[n] });
+      if (n % 6 === 5) { toast(`Склеиваю… ${Math.round(n * 100 / times.length)}%`); await new Promise(r => setTimeout(r)); }
+    }
+    let made;
+    if (moving) {
+      made = createGifLayerObj({ name: `${name}.gif`, frames, w, h });
+    } else {
+      made = createCanvasLayerObj({ name: `${name}.png`, w, h });
+      made.ctx.drawImage(canvas, 0, 0);
+      made.origCtx.drawImage(canvas, 0, 0);
+    }
+    return Object.assign(made, { x, y, scale: 1 / k });
+  }
+
+  /** Merges the visible layers of a group, or of everything, into one. */
+  async function mergeLayers(groupId = null) {
+    if (baking) return;
+    settle();
+    const g = groupById(groupId), list = (g ? membersOf(g.id) : state.layers).filter(l => l.visible);
+    if (list.length < 2) { toast('Для склейки нужны хотя бы две видимые картинки'); return; }
+    if (list.some(l => l.isVideo)) { toast('Видео не склеить: сохрани всё вместе через «Сохранить → Видео»'); return; }
+    baking = true;
+    toast('Склеиваю…');
+    await new Promise(r => setTimeout(r, 30));
+    let made = null;
+    try { made = await bakeLayers(list, g ? g.name : 'Склейка'); } catch { made = null; }
+    baking = false;
+    if (!made) { toast('Не получилось: не хватает памяти'); return; }
+    if (list.some(l => !state.layers.includes(l))) { toast('Слои изменились, склей ещё раз'); return; }
+    settle();
+    rememberStep();
+    const above = state.layers[state.layers.indexOf(list[list.length - 1]) + 1];
+    takeOut(list);
+    made.group = g ? g.id : null;
+    state.layers.splice(above ? state.layers.indexOf(above) : state.layers.length, 0, made);
+    // A hidden rest of a group must not be torn apart by the new layer
+    gatherGroups();
+    backStep.made.push(made);
+    if (g) Object.assign(g, { rotation: 0, scale: 1, flipX: false, flipY: false }); else dropEmptyGroups();
+    state.activeLayerId = made.id;
+    whole = null;
+    if (state.tool === 'nails') openHand();
+    layersChanged();
+    toast(made.isGifAnimated ? `Склеено с анимацией: ${made.frames.length} кадр.` : 'Склеено в одну картинку');
+  }
+
+  // ---- The panel ----
+
+  const ICONS = {
+    eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+    hidden: '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/>',
+    up: '<polyline points="18 15 12 9 6 15"/>', down: '<polyline points="6 9 12 15 18 9"/>', right: '<polyline points="9 6 15 12 9 18"/>',
+    del: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+  };
+  function iconBtn(icon, title, action, disabled = false, cls = '') {
+    const b = document.createElement('button');
+    b.className = `icon-btn ${cls}`;
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.disabled = disabled;
+    b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[icon]}</svg>`;
+    b.addEventListener('click', (e) => { e.stopPropagation(); action(); });
+    return b;
+  }
+  function textBtn(label, action, cls = '') {
+    const b = document.createElement('button');
+    b.className = `text-btn ${cls}`;
+    b.textContent = label;
+    b.addEventListener('click', (e) => { e.stopPropagation(); action(); });
+    return b;
+  }
+  function groupSelect(label, groups, action) {
+    const s = document.createElement('select');
+    s.setAttribute('aria-label', label);
+    s.appendChild(new Option(label, ''));
+    groups.forEach(g => s.appendChild(new Option(g.name, g.id)));
+    s.addEventListener('click', e => e.stopPropagation());
+    s.addEventListener('change', () => { if (s.value) action(s.value); });
+    return s;
+  }
+  function el(cls, ...kids) {
+    const d = document.createElement('div');
+    d.className = cls;
+    d.append(...kids);
+    return d;
+  }
+
+  function layerThumb(layer) {
+    const thumb = el('layer-thumb');
+    if (!layer) return thumb;
+    if (layer.type === 'color') { thumb.style.background = layer.color; return thumb; }
+    const tc = document.createElement('canvas');
+    tc.width = 48; tc.height = 48;
+    const tctx = tc.getContext('2d');
+    tctx.translate(24, 24);
+    tctx.scale(layer.flipX ? -1 : 1, layer.flipY ? -1 : 1);
+    tctx.drawImage(layer.canvas, -24, -24, 48, 48);
+    thumb.appendChild(tc);
+    return thumb;
+  }
+
+  const togglePick = (ids) => {
+    const all = ids.every(id => picking.has(id));
+    ids.forEach(id => (all ? picking.delete(id) : picking.add(id)));
+    renderLayersModalList();
+  };
+  function tick(on) {
+    const t = el(`layer-tick${on ? ' on' : ''}`);
+    t.textContent = on ? '✓' : '';
+    return t;
+  }
+
+  function layerRow(layer, canUp, canDown) {
+    const active = !wholeGroup() && layer.id === state.activeLayerId;
+    const tag = layer.isFx ? 'ЭФФЕКТ ▶' : layer.isVideo ? 'ВИДЕО ▶' : layer.isGifAnimated ? 'GIF ▶' : layer.type === 'color' ? 'ЦВЕТ' : layer.isPng ? 'PNG' : 'НЕ PNG';
+    const name = el('layer-name', layer.name), sub = el('layer-sub', `${tag} · ${Math.round(layer.scale * 100)}%`);
+    const row = el(`layer-row${active ? ' active' : ''}${layer.visible ? '' : ' off'}`, layerThumb(layer), el('layer-meta', name, sub));
+    if (picking) {
+      row.prepend(tick(picking.has(layer.id)));
+      row.addEventListener('click', () => togglePick([layer.id]));
+      return row;
+    }
+    row.append(el('layer-ctrls',
+      iconBtn(layer.visible ? 'eye' : 'hidden', layer.visible ? 'Скрыть' : 'Показать', () => {
+        layer.visible = !layer.visible;
+        updateLayerTransformDOM(layer);
+        renderLayersModalList();
+        renderOverlay();
+      }),
+      iconBtn('up', 'Выше (на передний план)', () => moveLayer(layer.id, 1), !canUp),
+      iconBtn('down', 'Ниже (на задний план)', () => moveLayer(layer.id, -1), !canDown),
+      iconBtn('del', 'Удалить слой', () => deleteLayer(layer.id), state.layers.length <= 1, 'danger')));
+    row.addEventListener('click', () => selectLayer(layer.id));
+    return row;
+  }
+
+  function groupBox(g, list, canUp, canDown) {
+    const isWhole = wholeGroup() === g, current = !picking && currentGroup() === g;
+    const shown = list.some(l => l.visible);
+    const fold = iconBtn(g.open ? 'down' : 'right', g.open ? 'Свернуть' : 'Развернуть', () => { g.open = !g.open; renderLayersModalList(); });
+    const head = el(`group-head${shown || !list.length ? '' : ' off'}`, fold);
+    if (picking) head.prepend(tick(list.length > 0 && list.every(l => picking.has(l.id))));
+    if (!g.open) head.append(layerThumb(list[list.length - 1]));
+    head.append(el('layer-meta', el('layer-name', g.name), el('layer-sub', list.length ? `картинок: ${list.length}` : 'пустая')));
+    if (!picking) {
+      head.append(el('layer-ctrls',
+        iconBtn(shown ? 'eye' : 'hidden', shown ? 'Скрыть группу' : 'Показать группу', () => {
+          list.forEach(l => { l.visible = !shown; updateLayerTransformDOM(l); });
+          renderLayersModalList();
+          renderOverlay();
+        }, !list.length),
+        iconBtn('up', 'Группу выше', () => moveUnit(list[0], 1), !canUp),
+        iconBtn('down', 'Группу ниже', () => moveUnit(list[0], -1), !canDown),
+        iconBtn('del', 'Удалить группу с картинками', () => deleteGroup(g.id), false, 'danger')));
+    }
+    head.addEventListener('click', () => {
+      if (picking) togglePick(list.map(l => l.id)); else selectGroup(g.id);
+    });
+    const box = el(`layer-group${isWhole ? ' active' : ''}${current ? ' current' : ''}`, head);
+    if (current) {
+      const others = state.groups.filter(o => o !== g);
+      const acts = el('group-acts',
+        textBtn('+ Картинка', () => { importInto = g.id; document.getElementById('layerFileInput').click(); }),
+        textBtn('Склеить в одну', () => mergeLayers(g.id)));
+      if (others.length) acts.append(groupSelect('Объединить с…', others, id => joinGroups(id, g.id)));
+      acts.append(
+        textBtn('Имя', () => {
+          const name = (window.prompt('Имя группы', g.name) || '').trim();
+          if (name) { g.name = name.slice(0, 30); updateStatusAndInfo(); renderLayersModalList(); }
+        }),
+        textBtn('Разобрать', () => ungroup(g.id)));
+      box.append(acts);
+    }
+    if (g.open && list.length) {
+      const rows = el('group-rows');
+      for (let i = list.length - 1; i >= 0; i--) rows.append(layerRow(list[i], i < list.length - 1, i > 0));
+      box.append(rows);
+    }
+    return box;
+  }
+
+  function renderLayersModalList() {
+    if (!layersModal.classList.contains('show')) return;
+    const top = layersList.scrollTop, units = layerUnits();
+    const items = state.groups.filter(g => !membersOf(g.id).length).map(g => groupBox(g, [], false, false));
+    for (let i = units.length - 1; i >= 0; i--) {
+      const u = units[i], g = groupById(u[0].group), canUp = i < units.length - 1, canDown = i > 0;
+      items.push(g ? groupBox(g, u, canUp, canDown) : layerRow(u[0], canUp, canDown));
+    }
+    layersList.replaceChildren(...items);
+    layersList.scrollTop = top;
+
+    const bar = document.getElementById('pickBar');
+    bar.hidden = !picking;
+    document.getElementById('pickBtn').textContent = picking ? 'Отмена' : '☑ Отметить';
+    if (picking) {
+      const kids = [textBtn(`В новую группу (${picking.size})`, () => sendPicked('new'), 'primary')];
+      if (state.groups.length) kids.push(groupSelect('В группу…', state.groups, sendPicked), textBtn('Вне групп', () => sendPicked(null)));
+      bar.replaceChildren(...kids);
+    }
+    document.getElementById('stepBackBtn').hidden = !backStep;
+    document.getElementById('layerLook').hidden = Boolean(wholeGroup());
+  }
+
+  function setLayersOpen(open) {
+    layersModal.classList.toggle('show', open);
+    document.body.classList.toggle('layers-open', open);
+    document.getElementById('layersBtn').classList.toggle('active', open);
+    if (!open) { picking = null; return; }
+    setRailOpen(false);
+    setViewOpen(false);
+    renderLayersModalList();
+    updateStatusAndInfo();
   }
 
   function centerLayer(layer) {
@@ -2784,6 +3299,7 @@
   }
 
   function restoreStep(layer, step) {
+    boxEpoch++;
     if (step.img) getEditableTargetCtx(layer).putImageData(step.img, 0, 0);
     layer.hasCustomMask = step.hasCustomMask;
     if (layer.isGifAnimated) {
@@ -2793,6 +3309,7 @@
   }
 
   function pushHistory(layer, withBitmap = true) {
+    boxEpoch++;
     if (!getEditableTargetCtx(layer)) return false;
     try {
       layer.undoStack.push(captureStep(layer, withBitmap));
@@ -2858,7 +3375,7 @@
       }
       newLayer.rotation = layer.rotation; newLayer.flipX = layer.flipX; newLayer.flipY = layer.flipY;
       newLayer.x = layer.x; newLayer.y = layer.y; newLayer.scale = layer.scale;
-      newLayer.opacity = layer.opacity; newLayer.visible = layer.visible;
+      newLayer.opacity = layer.opacity; newLayer.visible = layer.visible; newLayer.group = layer.group;
       const idx = state.layers.findIndex(l => l.id === layer.id);
       state.layers[idx] = newLayer;
       state.activeLayerId = newLayer.id;
@@ -3127,6 +3644,8 @@
   // Load image / GIF / Video file
   async function loadFileAsLayer(file, position = 'top', onReady = null) {
     settle();
+    const into = importInto === null ? currentGroup()?.id : importInto;
+    importInto = null;
     if (!file) return;
     const fmt = await detectMediaFormat(file);
 
@@ -3152,7 +3671,7 @@
           state.layers.unshift(newLayer);
           fitLayerToStage(newLayer, 'cover');
         } else {
-          state.layers.push(newLayer);
+          insertLayer(newLayer, into);
           fitLayerToStage(newLayer, 'contain');
         }
         state.activeLayerId = newLayer.id;
@@ -3204,7 +3723,7 @@
           state.layers.unshift(newLayer);
           fitLayerToStage(newLayer, 'cover');
         } else {
-          state.layers.push(newLayer);
+          insertLayer(newLayer, into);
           fitLayerToStage(newLayer, 'contain');
         }
         state.activeLayerId = newLayer.id;
@@ -3293,9 +3812,9 @@
   function renderOverlay() {
     overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
     const invZoom = 1 / Math.max(state.zoom, 0.15);
-    const layer = getActiveLayer();
+    const layer = state.tool === 'move' ? moveTarget() : null;
 
-    if (state.tool === 'move' && layer && layer.visible) {
+    if (layer && layer.visible) {
       const bw = layer.width * layer.scale, bh = layer.height * layer.scale;
       const cx = layer.x + bw / 2, cy = layer.y + bh / 2;
       const rad = ((layer.rotation || 0) * Math.PI) / 180;
@@ -3684,6 +4203,7 @@
       if (!layer.isPng && !layer.isGifAnimated && !layer.isVideo) convertActiveToPng();
       cutSelection(layer, sel, 'cut-inside', found);
     }
+    piece.group = layer.group;
     state.layers.splice(state.layers.indexOf(layer) + 1, 0, piece);
     state.activeLayerId = piece.id;
     clearSelection();
@@ -3695,11 +4215,12 @@
   }
 
   function flipActiveLayer(axis) {
-    const layer = getActiveLayer();
+    const layer = moveTarget();
     if (!layer) return;
     layer[axis] = !layer[axis];
     updateLayerTransformDOM(layer);
     renderLayersModalList();
+    renderOverlay();
   }
 
   function drawLayerTo(ctx, layer) {
@@ -3715,13 +4236,14 @@
 
   /** Bakes the active layer into the one right below it. */
   function mergeActiveLayerDown() {
+    if (wholeGroup()) { mergeLayers(wholeGroup().id); return; }
     settle();
     const top = getActiveLayer();
     if (!top) return;
     const lower = state.layers[state.layers.indexOf(top) - 1];
     if (!lower) { toast('Ниже нет слоя'); return; }
     const still = l => l.type === 'raster' || l.type === 'color';
-    if (!still(top) || !still(lower)) { toast('Анимация остаётся отдельным слоем — соединится при экспорте'); return; }
+    if (!still(top) || !still(lower)) { toast('GIF и эффекты склеиваются группой: «Слои» → «Отметить»'); return; }
     if (!lower.visible) { toast('Нижний слой скрыт — включите его'); return; }
     pushHistory(lower);
     const ctx = lower.ctx;
@@ -4065,6 +4587,7 @@
     const layer = createCanvasLayerObj({ name: `Рисунок ${n}`, w: Math.round(state.stageW * DRAW_DENSITY), h: Math.round(state.stageH * DRAW_DENSITY) });
     layer.scale = 1 / DRAW_DENSITY;
     layer.isDrawing = true;
+    layer.group = getActiveLayer()?.group || null;
     state.layers.splice(state.layers.findIndex(l => l.id === state.activeLayerId) + 1, 0, layer);
     state.activeLayerId = layer.id;
     syncStageLayersDOM();
@@ -5186,6 +5709,7 @@
     let at = state.layers.indexOf(hand.photo);
     state.layers.forEach((l, i) => { if (l.attachedTo === hand.photo) at = Math.max(at, i); });
     layer.attachedTo = hand.photo;
+    layer.group = hand.photo.group;
     state.layers.splice(at + 1, 0, layer);
   }
 
@@ -5847,6 +6371,7 @@
     const lw = layer.width * layer.scale, lh = layer.height * layer.scale;
     layer.x = Math.max(0, Math.min(state.stageW - lw, pt.x - lw / 2));
     layer.y = Math.max(0, Math.min(state.stageH - lh, pt.y - lh / 2));
+    layer.group = getActiveLayer()?.group || null;
     state.layers.splice(state.layers.findIndex(l => l.id === state.activeLayerId) + 1, 0, layer);
     state.activeLayerId = layer.id;
     syncStageLayersDOM();
@@ -5907,7 +6432,7 @@
       state.isDrawing = false;
       state.isDraggingLayer = false;
       const m = getPinchMetrics();
-      const layer = getActiveLayer();
+      const layer = moveTarget();
       pinchState = {
         startDist: m.dist,
         startAngle: m.angle,
@@ -5942,7 +6467,7 @@
     if (state.tool === 'text') { askText(pt); return; }
 
     if (state.tool === 'move') {
-      const layer = getActiveLayer();
+      const layer = moveTarget();
       if (!layer) return;
       state.isDraggingLayer = true;
       state.dragStartPt = pt;
@@ -6021,7 +6546,7 @@
         if (wandRollback) { wandRollback(); wandRollback = null; toast('Два пальца — палочка отменена'); }
       }
       if (pinchState.mode === 'layer') {
-        const layer = getActiveLayer();
+        const layer = moveTarget();
         if (layer) {
           setLayerScale(layer, pinchState.startLayerScale * ratio);
           setLayerRotation(layer, pinchState.startLayerRot + deltaAngle);
@@ -6053,7 +6578,7 @@
     }
 
     if (state.isDraggingLayer && state.tool === 'move') {
-      const layer = getActiveLayer();
+      const layer = moveTarget();
       if (layer && state.dragStartPt) {
         layer.x = state.dragStartPos.x + (pt.x - state.dragStartPt.x);
         layer.y = state.dragStartPos.y + (pt.y - state.dragStartPt.y);
@@ -6155,7 +6680,7 @@
   stageWrap.addEventListener('wheel', (e) => {
     e.preventDefault();
     if (state.tool === 'move' && !e.ctrlKey && !e.metaKey) {
-      const layer = getActiveLayer();
+      const layer = moveTarget();
       if (layer) setLayerScale(layer, layer.scale * (e.deltaY < 0 ? 1.07 : 0.93));
       return;
     }
@@ -6175,7 +6700,11 @@
   const toolRail = document.querySelector('.tool-rail');
   const railTab = document.getElementById('railTab');
   if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('rail-auto');
-  const setRailOpen = (open) => toolRail.classList.toggle('closed', !open && document.body.classList.contains('rail-auto'));
+  const setRailOpen = (open) => {
+    const auto = document.body.classList.contains('rail-auto');
+    toolRail.classList.toggle('closed', !open && auto);
+    if (open && auto) setLayersOpen(false);
+  };
   function onSwipe(el, action) {
     let from = null;
     el.addEventListener('pointerdown', (e) => { from = e.clientX; });
@@ -6194,7 +6723,7 @@
   interactionLayer.addEventListener('pointerdown', () => {
     setRailOpen(false);
     setViewOpen(false);
-    if (document.body.classList.contains('rail-auto')) setPanelOpen(false);
+    if (document.body.classList.contains('rail-auto')) { setPanelOpen(false); setLayersOpen(false); }
   });
 
   // Panels at the bottom come up when asked for; on touch screens they hide at a touch of the stage
@@ -6224,6 +6753,7 @@
   function pressTool(tool, held = false) {
     const same = tool === state.tool, folded = stageWrap.classList.contains('panels-folded');
     setViewOpen(false);
+    if (document.body.classList.contains('rail-auto')) setLayersOpen(false);
     // Correcting a photo is nothing but its panel
     setPanelOpen(held || (same ? folded : tool === 'adjust'));
     if (!same) setTool(tool);
@@ -6279,6 +6809,7 @@
     // Under the open rail the panel is hidden, so the tap always means showing it
     const covered = document.body.classList.contains('rail-auto') && !toolRail.classList.contains('closed');
     setRailOpen(false);
+    if (document.body.classList.contains('rail-auto')) setLayersOpen(false);
     setViewOpen(covered || !viewOpen);
   });
 
@@ -6344,6 +6875,7 @@
   showRailIcon();
   function setTool(tool) {
     settle();
+    boxEpoch++;
     if (tool === 'pick' && state.tool !== 'pick') pickReturnTool = DRAW_TOOLS.includes(state.tool) ? state.tool : 'draw';
     state.tool = tool;
     showRailIcon();
@@ -6558,20 +7090,21 @@
   }
 
   // Wire buttons
-  document.getElementById('openLayerBtn').addEventListener('click', () => document.getElementById('layerFileInput').click());
-  document.getElementById('addImgLayerBtn').addEventListener('click', () => document.getElementById('layerFileInput').click());
+  document.getElementById('openLayerBtn').addEventListener('click', () => { importInto = null; document.getElementById('layerFileInput').click(); });
+  document.getElementById('addImgLayerBtn').addEventListener('click', () => { importInto = ''; document.getElementById('layerFileInput').click(); });
   document.getElementById('linkForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const input = document.getElementById('linkInput');
     const btn = document.getElementById('linkBtn');
     if (!input.value.trim() || btn.disabled) return;
     btn.disabled = true;
+    importInto = '';
     const ok = await loadLinkAsLayer(input.value.trim());
     btn.disabled = false;
     if (ok) {
       input.value = '';
       input.blur();
-      layersModal.classList.remove('show');
+      setLayersOpen(false);
     }
   });
   document.getElementById('addBgLayerBtn').addEventListener('click', () => document.getElementById('bgLayerFileInput').click());
@@ -7084,26 +7617,26 @@
   });
 
   // Transform & modal sliders
-  layerScaleRange.addEventListener('input', (e) => setLayerScale(getActiveLayer(), Number(e.target.value) / 100));
-  document.getElementById('scaleDownBtn').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerScale(l, l.scale - 0.1); });
-  document.getElementById('scaleUpBtn').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerScale(l, l.scale + 0.1); });
-  document.getElementById('layerRotRange').addEventListener('input', (e) => setLayerRotation(getActiveLayer(), Number(e.target.value)));
-  document.getElementById('rotLeftBtn').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerRotation(l, (l.rotation || 0) - 15); });
-  document.getElementById('rotRightBtn').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerRotation(l, (l.rotation || 0) + 15); });
-  document.getElementById('modalRotRange').addEventListener('input', (e) => setLayerRotation(getActiveLayer(), Number(e.target.value)));
-  document.getElementById('modalRotLeft').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerRotation(l, (l.rotation || 0) - 15); });
-  document.getElementById('modalRotRight').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerRotation(l, (l.rotation || 0) + 15); });
-  document.getElementById('modalRotReset').addEventListener('click', () => setLayerRotation(getActiveLayer(), 0));
-  document.getElementById('centerLayerBtn').addEventListener('click', () => centerLayer(getActiveLayer()));
+  layerScaleRange.addEventListener('input', (e) => setLayerScale(moveTarget(), Number(e.target.value) / 100));
+  document.getElementById('scaleDownBtn').addEventListener('click', () => { const l = moveTarget(); if (l) setLayerScale(l, l.scale - 0.1); });
+  document.getElementById('scaleUpBtn').addEventListener('click', () => { const l = moveTarget(); if (l) setLayerScale(l, l.scale + 0.1); });
+  document.getElementById('layerRotRange').addEventListener('input', (e) => setLayerRotation(moveTarget(), Number(e.target.value)));
+  document.getElementById('rotLeftBtn').addEventListener('click', () => { const l = moveTarget(); if (l) setLayerRotation(l, (l.rotation || 0) - 15); });
+  document.getElementById('rotRightBtn').addEventListener('click', () => { const l = moveTarget(); if (l) setLayerRotation(l, (l.rotation || 0) + 15); });
+  document.getElementById('modalRotRange').addEventListener('input', (e) => setLayerRotation(moveTarget(), Number(e.target.value)));
+  document.getElementById('modalRotLeft').addEventListener('click', () => { const l = moveTarget(); if (l) setLayerRotation(l, (l.rotation || 0) - 15); });
+  document.getElementById('modalRotRight').addEventListener('click', () => { const l = moveTarget(); if (l) setLayerRotation(l, (l.rotation || 0) + 15); });
+  document.getElementById('modalRotReset').addEventListener('click', () => setLayerRotation(moveTarget(), 0));
+  document.getElementById('centerLayerBtn').addEventListener('click', () => centerLayer(moveTarget()));
   ['fillLayerBtn', 'viewFillBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => {
-    const l = getActiveLayer();
+    const l = moveTarget();
     if (l) fitLayerToStage(l, 'cover'); else toast('Сначала добавь картинку');
   }));
-  document.getElementById('fitLayerBtn').addEventListener('click', () => fitLayerToStage(getActiveLayer(), 'contain'));
+  document.getElementById('fitLayerBtn').addEventListener('click', () => fitLayerToStage(moveTarget(), 'contain'));
 
-  document.getElementById('modalScaleRange').addEventListener('input', (e) => setLayerScale(getActiveLayer(), Number(e.target.value) / 100));
-  document.getElementById('modalScaleDown').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerScale(l, l.scale - 0.1); });
-  document.getElementById('modalScaleUp').addEventListener('click', () => { const l = getActiveLayer(); if (l) setLayerScale(l, l.scale + 0.1); });
+  document.getElementById('modalScaleRange').addEventListener('input', (e) => setLayerScale(moveTarget(), Number(e.target.value) / 100));
+  document.getElementById('modalScaleDown').addEventListener('click', () => { const l = moveTarget(); if (l) setLayerScale(l, l.scale - 0.1); });
+  document.getElementById('modalScaleUp').addEventListener('click', () => { const l = moveTarget(); if (l) setLayerScale(l, l.scale + 0.1); });
   document.getElementById('modalOpacityRange').addEventListener('input', (e) => {
     const l = getActiveLayer(); if (!l) return;
     l.opacity = Number(e.target.value) / 100;
@@ -7117,9 +7650,15 @@
   document.getElementById('zoomFitBtn').addEventListener('click', fitToStage);
 
   // Modals
-  document.getElementById('layersBtn').addEventListener('click', () => { renderLayersModalList(); updateStatusAndInfo(); layersModal.classList.add('show'); });
-  document.getElementById('closeLayersBtn').addEventListener('click', () => layersModal.classList.remove('show'));
-  layersModal.addEventListener('click', (e) => { if (e.target === layersModal) layersModal.classList.remove('show'); });
+  document.getElementById('layersBtn').addEventListener('click', () => setLayersOpen(!layersModal.classList.contains('show')));
+  document.getElementById('closeLayersBtn').addEventListener('click', () => setLayersOpen(false));
+  document.getElementById('newGroupBtn').addEventListener('click', () => {
+    selectGroup(createGroup().id);
+    toast('Группа готова: добавь картинку или отметь готовые');
+  });
+  document.getElementById('pickBtn').addEventListener('click', () => { picking = picking ? null : new Set(); renderLayersModalList(); });
+  document.getElementById('stepBackBtn').addEventListener('click', stepBack);
+  document.getElementById('mergeAllBtn').addEventListener('click', () => mergeLayers());
 
   const HELP = [
    [
@@ -7298,7 +7837,7 @@
      [
       "",
       "Склеить",
-      "Соединяет слой с тем, что ниже. Только для картинок: GIF и видео соединятся при экспорте."
+      "Соединяет слой с тем, что ниже. Только для картинок. GIF и эффекты склеиваются группой в «Слоях»."
      ],
      [
       "",
@@ -7317,8 +7856,8 @@
      ],
      [
       "#layersBtn",
-      "Слои",
-      "Порядок, видимость, размер, поворот, прозрачность и режим наложения слоёв. «+ По ссылке» загружает картинку из интернета. Здесь же эффекты списком: погода, огонь, небо, природа, праздник, экран."
+      "Слои и группы",
+      "Панель справа. «☑ Отметить» собирает картинки в группу. Тап по названию группы берёт её целиком: двигай, меняй размер и поворот, тап по картинке — только её. «Склеить в одну» делает из группы одну картинку, анимация остаётся, «Склеить всё» — финальная склейка. «↶ Вернуть» отменяет последнее удаление или склейку. Ниже размер, поворот, прозрачность и режим наложения. «+ По ссылке» загружает картинку из интернета. Здесь же эффекты списком: погода, огонь, небо, природа, праздник, экран."
      ],
      [
       "#undoBtn",
@@ -7490,7 +8029,7 @@
       if (exportModal.classList.contains('show')) exportModal.classList.remove('show');
       else if (player.classList.contains('show')) closePlayer();
       else if (textModal.classList.contains('show')) textModal.classList.remove('show');
-      else if (layersModal.classList.contains('show')) layersModal.classList.remove('show');
+      else if (layersModal.classList.contains('show')) setLayersOpen(false);
       else if (helpModal.classList.contains('show')) helpModal.classList.remove('show');
       else if (settingsModal.classList.contains('show')) settingsModal.classList.remove('show');
       else clearSelection();
