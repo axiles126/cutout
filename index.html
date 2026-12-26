@@ -276,6 +276,9 @@
     z-index: 29;
     touch-action: none;
   }
+  /* The open rail takes the left side: nothing at the bottom may stay half hidden under it */
+  .rail-auto .tool-rail:not(.closed) ~ .stage-wrap :is(.draw-bar, .selection-bar, .panel-tab) { display: none !important; }
+  .rail-auto .tool-rail:not(.closed) ~ .stage-wrap .video-bar { left: calc(50% + 24px); max-width: calc(100% - 60px); }
   .rail-tab span {
     display: flex;
     align-items: center;
@@ -6272,7 +6275,12 @@
   });
   panelTab.addEventListener('click', () => setPanelOpen(true));
   document.querySelectorAll('.fold-btn').forEach(b => b.addEventListener('click', () => setPanelOpen(false)));
-  document.getElementById('viewBtn').addEventListener('click', () => setViewOpen(!viewOpen));
+  document.getElementById('viewBtn').addEventListener('click', () => {
+    // Under the open rail the panel is hidden, so the tap always means showing it
+    const covered = document.body.classList.contains('rail-auto') && !toolRail.classList.contains('closed');
+    setRailOpen(false);
+    setViewOpen(covered || !viewOpen);
+  });
 
   // The user's own buttons in the bottom bar
   const QUICK_MAX = 6;
