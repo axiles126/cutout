@@ -1095,6 +1095,7 @@
         <div id="handTop" class="draw-row"></div>
         <div id="handHint" class="meta-text" style="padding:4px 0;"></div>
         <div id="handPictures" class="draw-row"></div>
+        <div id="handMine" class="draw-row"></div>
         <div id="handPolish" class="draw-row">
           <input id="handColor" type="color" title="Любой цвет" aria-label="Любой цвет лака">
           <div id="handPalette" class="draw-row" style="gap:4px;"></div>
@@ -1183,7 +1184,10 @@
     </div>
     <div id="pickBar" class="panel-line" hidden></div>
     <div id="layersList" class="layers-list"></div>
-    <button id="mergeAllBtn" class="text-btn primary">Склеить всё в одну картинку</button>
+    <div class="panel-line">
+      <button id="mergeAllBtn" class="text-btn primary">Склеить всё</button>
+      <button id="onNailsBtn" class="text-btn">💅 На ногти</button>
+    </div>
 
     <details class="panel-more">
     <summary>Добавить: фото, ссылка, эффект</summary>
@@ -3212,7 +3216,7 @@
     return { times, total };
   }
 
-  async function bakeLayers(list, name) {
+  async function bakeLayers(list, name, still = false) {
     const area = layersBounds(list, 0);
     if (!area) return null;
     if (list.some(l => l.isFx)) {
@@ -3221,7 +3225,7 @@
       const r = Math.max(state.stageW, area.cx + area.w / 2), b = Math.max(state.stageH, area.cy + area.h / 2);
       Object.assign(area, { cx: (l + r) / 2, cy: (t + b) / 2, w: r - l, h: b - t });
     }
-    const { times, total } = bakeTimes(list), moving = times.length > 1;
+    const { times, total } = still ? { times: [0], total: 0 } : bakeTimes(list), moving = times.length > 1;
     // Pictures shrunk on the stage keep their detail
     let k = Math.min(3, Math.max(1, ...list.filter(l => !l.isFx).map(l => 1 / l.scale)));
     k = Math.min(k, (moving ? 1400 : 4096) / Math.max(area.w, area.h));
@@ -5779,6 +5783,8 @@
     photo: null, spots: [], landmarks: null, tab: 'nails', folded: false, busy: '', run: 0,
     shape: 'oval', gloss: true, color: null, pictures: [], picture: null, rings: null, ringId: null, finger: 'ring',
     grabbed: null, last: null, moved: false, placing: false,
+    delivery: null, // a picture made in the editor, on its way to the nails: { pic, from }
+    shapeChosen: false, choosing: false,
   };
   const handBar = document.getElementById('handBar');
   const handEl = (id) => document.getElementById(id);
@@ -5824,7 +5830,8 @@
     if (!handPhoto()) {
       Object.assign(hand, { photo: null, spots: [], landmarks: null, folded: false });
       const active = getActiveLayer();
-      const photo = isHandPhoto(active) ? active : state.layers.slice().reverse().find(isHandPhoto);
+      const usable = (l) => isHandPhoto(l) && l.visible && !(hand.delivery && hand.delivery.from.includes(l));
+      const photo = usable(active) ? active : state.layers.slice().reverse().find(usable);
       if (photo) { searchNails(photo); return; }
     }
     updateHandBar();
@@ -5847,12 +5854,82 @@
     if (run !== hand.run) return;
     hand.busy = '';
     hand.spots = nails.map(n => newSpot({ cx: n.cx / k, cy: n.cy / k, angle: n.angle, length: n.length / k, width: n.width / k }));
+    // Toenails are wider than long and nearly square
+    if (!hand.shapeChosen) hand.shape = nails.filter(n => n.length < n.width * 0.95).length * 2 > nails.length ? 'square' : 'oval';
     updateHandBar();
     renderOverlay();
+    if (hand.delivery) {
+      if (nails.length) unloadDelivery(); else toast('Ногтей не вижу — тапни по ним или открой другое фото');
+      return;
+    }
     toast(nails.length ? `Ногтей найдено: ${nails.length}. Выбери цвет или картинку` : 'Ногти не нашлись — тапни по каждому');
   }
 
   const newSpot = (nail, manual = false) => ({ nail, manual, selected: true, size: 1, length: 1, turn: 0, design: null, layer: null });
+
+  // ---- Own work on the nails ----
+
+  /** A photo with nails; any other picture taken for it by mistake has none. */
+  const isNailPhoto = (l) => l.isNailPhoto || (l === hand.photo && hand.spots.length > 0) || state.layers.some(o => o.attachedTo === l);
+  const ownLayers = () => state.layers.filter(l => !l.handPart && !isNailPhoto(l) && !(l.name === 'Слой 1' && !l.undoStack.length));
+
+  /** What can go on the nails: [id, name]; an empty id is everything visible. */
+  function nailSources() {
+    const own = ownLayers();
+    return [
+      ...(own.length > 1 ? [['', 'Всё вместе']] : []),
+      ...state.groups.filter(g => own.some(l => l.group === g.id)).map(g => [g.id, `Группа: ${g.name}`]),
+      ...own.slice().reverse().map(l => [l.id, l.name]),
+    ];
+  }
+
+  /** Puts a layer, a group or, without an id, everything made on the nails as one still picture. */
+  async function putOnNails(id) {
+    if (baking) return;
+    settle();
+    const own = ownLayers(), one = own.filter(l => l.id === id);
+    const all = one.length ? one : own.filter(l => !id || l.group === id), seen = all.filter(l => l.visible);
+    // What is hidden goes too when nothing else is left: it may have been put on other nails before
+    const list = seen.length ? seen : all;
+    if (!list.length) { toast('Сначала добавь или нарисуй картинку для ногтей'); return; }
+    baking = true;
+    let pic = null;
+    try {
+      const made = await bakeLayers(list, '', true), box = made && opaqueBounds(made.canvas);
+      if (box) {
+        const c = document.createElement('canvas');
+        c.width = box.w; c.height = box.h;
+        c.getContext('2d').drawImage(made.canvas, -box.x, -box.y);
+        pic = shrunkCanvas(c, box.w, box.h, 1000);
+      }
+    } catch {}
+    baking = false;
+    if (!pic) { toast('Картинка пустая или не хватает памяти'); return; }
+    hand.delivery = { pic, from: list };
+    setLayersOpen(false);
+    if (list.includes(hand.photo)) Object.assign(hand, { photo: null, spots: [], landmarks: null });
+    Object.assign(hand, { tab: 'nails', folded: false, choosing: false });
+    if (state.tool === 'nails') openHand(); else setTool('nails');
+    if (hand.busy) return; // goes on when the nails are found
+    if (!handPhoto()) toast('Картинка готова — открой фото ноги или руки');
+    else if (!hand.spots.length) toast('Тапни по ногтям — картинка ляжет на них');
+    else unloadDelivery();
+  }
+
+  /** The chosen group or layer goes on the nails; with the photo itself chosen, everything made. */
+  function putActiveOnNails() {
+    const g = wholeGroup(), active = getActiveLayer();
+    putOnNails(g ? g.id : ownLayers().includes(active) ? active.id : '');
+  }
+
+  function unloadDelivery() {
+    const { pic, from } = hand.delivery;
+    if (!chosenSpots().length) hand.spots.forEach(s => { s.selected = true; });
+    from.forEach(l => { l.visible = false; updateLayerTransformDOM(l); });
+    setNailPicture(pic);
+    handLayersChanged();
+    toast(`Готово, ногтей: ${chosenSpots().length}. Исходник спрятан в «Слоях»`);
+  }
 
   /** Finds finger joints; mode is IMAGE for photos or VIDEO for the camera. */
   function makeHandFinder(runningMode, options) {
@@ -6034,7 +6111,7 @@
 
   function dressNails(design) {
     const chosen = chosenSpots();
-    if (!chosen.length) { toast(handPhoto() ? 'Тапни по ногтям, которые красить' : 'Сначала сфоткай руку или открой фото'); return; }
+    if (!chosen.length) { toast(handPhoto() ? 'Тапни по ногтям, которые красить' : 'Сначала сфоткай руку или ногу либо открой фото'); return; }
     chosen.forEach(s => { s.design = design(s.design || {}); });
     repaintNails(chosen);
     updateHandBar();
@@ -6048,6 +6125,7 @@
   }
 
   function setNailPicture(pic) {
+    hand.delivery = null;
     hand.pictures = [pic, ...hand.pictures.filter(p => p !== pic)].slice(0, 8);
     hand.picture = pic;
     dressNails(old => ({ color: isSticker(pic) ? old.color : null, picture: pic }));
@@ -6236,7 +6314,7 @@
       const like = hand.spots.slice().sort((a, b) => Math.hypot(a.nail.cx - p.x, a.nail.cy - p.y) - Math.hypot(b.nail.cx - p.x, b.nail.cy - p.y))[0];
       const side = Math.min(base.width, base.height) * 0.12;
       hand.spots.push(newSpot(like ? { ...like.nail, cx: p.x, cy: p.y } : { cx: p.x, cy: p.y, angle: -Math.PI / 2, length: side * 1.2, width: side }, true));
-      toast('Добавлен ноготь — двигай пальцем, размер ползунком');
+      if (hand.delivery) unloadDelivery(); else toast('Добавлен ноготь — двигай пальцем, размер ползунком');
     }
     updateHandBar();
     renderOverlay();
@@ -6302,7 +6380,7 @@
     const photo = handPhoto(), open = photo && !hand.folded && !hand.busy, nails = open && hand.tab === 'nails', ring = open && hand.tab === 'ring';
     const top = [['camera', '📷 Сфоткать']];
     if (photo) top.unshift(['fold', hand.folded ? 'Показать кнопки' : 'Скрыть']);
-    else top.push(['open', 'Открыть фото']);
+    if (!hand.folded) top.push(['open', 'Открыть фото']);
     if (photo && !hand.folded) top.push(['nails', '💅 Ногти'], ['ring', '💍 Кольцо']);
     if (!hand.folded) top.push(['live', '🎥 Живая камера']);
     chipRow(handEl('handTop'), top, id => id === hand.tab, id => {
@@ -6315,16 +6393,23 @@
       renderOverlay();
     });
     const hint = handEl('handHint');
-    hint.textContent = hand.folded ? '' : hand.busy || (!photo ? 'Сфоткай руку тыльной стороной: ногти найдутся сами'
+    hint.textContent = hand.folded ? '' : hand.busy || (!photo ? (hand.delivery ? 'Картинка ждёт фото ноги или руки' : 'Фото руки или ноги сверху: ногти найдутся сами')
       : ring ? 'Кольцо двигается пальцем. Размер и поворот — инструмент «Сдвиг»' : '');
     hint.style.display = hint.textContent ? '' : 'none';
     ['handPictures', 'handPolish', 'handActions', 'handSliders'].forEach(id => { handEl(id).style.display = nails ? '' : 'none'; });
+    handEl('handMine').style.display = nails && hand.choosing ? '' : 'none';
     ['handFingers', 'handRings'].forEach(id => { handEl(id).style.display = ring ? '' : 'none'; });
     if (nails) {
       const row = handEl('handPictures');
-      chipRow(row, [['file', '🖼 Картинка'], ['link', 'По ссылке'], ['layer', 'Из слоя']], () => false, id => {
-        if (id === 'file') handEl('handPictureFile').click(); else if (id === 'link') askLink(useNailFile); else pictureFromLayer();
+      chipRow(row, [['file', '🖼 Картинка'], ['link', 'По ссылке'], ['mine', hand.choosing ? '✨ Моё ▴' : '✨ Моё ▾']], id => id === 'mine' && hand.choosing, id => {
+        if (id === 'file') handEl('handPictureFile').click(); else if (id === 'link') askLink(useNailFile);
+        else {
+          hand.choosing = !hand.choosing && nailSources().length > 0;
+          if (!nailSources().length) toast('Пока пусто: добавь картинку или порисуй');
+          updateHandBar();
+        }
       });
+      if (hand.choosing) chipRow(handEl('handMine'), nailSources(), () => false, putOnNails);
       handThumbs(row, hand.pictures, p => p === hand.picture, setNailPicture);
       handEl('handColor').value = hand.color || '#e53935';
       document.querySelectorAll('#handPalette button').forEach(b => b.classList.toggle('on', b.dataset.color === hand.color));
@@ -6357,7 +6442,7 @@
     else if (id === 'over') chosen.forEach(s => { s.nail = { ...s.nail, angle: s.nail.angle + Math.PI }; placeNail(s); });
     else if (id === 'clear') { chosen.forEach(dropNail); handLayersChanged(); }
     else if (id === 'again') { const l = getActiveLayer(); searchNails(isHandPhoto(l) ? l : handPhoto()); return; }
-    else { hand.shape = id; repaintNails(hand.spots); }
+    else { hand.shape = id; hand.shapeChosen = true; repaintNails(hand.spots); }
     updateHandBar();
     renderOverlay();
   }
@@ -6381,7 +6466,13 @@
     });
   });
   const onHandFile = (id, use) => handEl(id).addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) use(f); });
-  const openHandPhoto = (file) => loadFileAsLayer(file, 'top', (layer) => { if (state.tool === 'nails') searchNails(layer); });
+  const openHandPhoto = (file) => {
+    importInto = ''; // never inside of a group: the group may be going on the nails
+    loadFileAsLayer(file, 'top', (layer) => {
+      layer.isNailPhoto = true;
+      if (state.tool === 'nails') searchNails(layer);
+    });
+  };
   onHandFile('handCamera', openHandPhoto);
   onHandFile('handPhotoFile', openHandPhoto);
   onHandFile('handPictureFile', useNailFile);
@@ -7936,6 +8027,7 @@
   document.getElementById('pickBtn').addEventListener('click', () => { picking = picking ? null : new Set(); renderLayersModalList(); });
   document.getElementById('stepBackBtn').addEventListener('click', stepBack);
   document.getElementById('mergeAllBtn').addEventListener('click', () => mergeLayers());
+  document.getElementById('onNailsBtn').addEventListener('click', putActiveOnNails);
 
   const HELP = [
    [
@@ -7979,7 +8071,7 @@
      [
       "[data-tool=\"nails\"]",
       "Маникюр и кольца",
-      "Сфоткай руку: ногти найдутся сами. Выбери лак или картинку — они лягут на выбранные ногти. Там же кольца на любой палец и живая камера: лак держится на ногтях, пока ты двигаешь рукой."
+      "Сфоткай руку или ногу: ногти найдутся сами. Выбери лак или картинку — они лягут на выбранные ногти. «✨ Моё» кладёт на ногти то, что ты сделал: всё вместе, группу или один слой; анимация ложится кадром. Там же кольца на любой палец и живая камера: лак держится на ногтях, пока ты двигаешь рукой."
      ],
      [
       "[data-tool=\"lasso\"]",
@@ -8134,7 +8226,7 @@
      [
       "#layersBtn",
       "Слои и группы",
-      "Панель справа. «☑ Отметить» собирает картинки в группу. Тап по названию группы берёт её целиком: двигай, меняй размер и поворот, тап по картинке — только её. «Склеить в одну» делает из группы одну картинку, анимация остаётся, «Склеить всё» — финальная склейка. «↶ Вернуть» отменяет последнее удаление или склейку. Ниже размер, поворот, прозрачность и режим наложения. «+ По ссылке» загружает картинку из интернета. Здесь же эффекты списком: погода, огонь, небо, природа, праздник, экран."
+      "Панель справа. «☑ Отметить» собирает картинки в группу. Тап по названию группы берёт её целиком: двигай, меняй размер и поворот, тап по картинке — только её. «Склеить в одну» делает из группы одну картинку, анимация остаётся, «Склеить всё» — финальная склейка. «💅 На ногти» переносит выбранную группу или слой на ногти. «↶ Вернуть» отменяет последнее удаление или склейку. Ниже размер, поворот, прозрачность и режим наложения. «+ По ссылке» загружает картинку из интернета. Здесь же эффекты списком: погода, огонь, небо, природа, праздник, экран."
      ],
      [
       "#undoBtn",
