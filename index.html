@@ -1159,6 +1159,10 @@
         <input id="layerRotRange" type="range" min="-180" max="180" value="0" style="width:76px;" title="Поворот слоя">
         <span id="layerRotVal" class="meta-text" style="min-width:30px;text-align:right;">0°</span>
         <button id="rotRightBtn" class="text-btn" style="padding:3px 7px;min-height:26px;" title="Повернуть вправо на 15°">↻</button>
+        <span class="meta-text">Дуга</span>
+        <input id="layerBendRange" type="range" min="-360" max="360" value="0" title="Согнуть дугой">
+        <span id="layerBendVal" class="meta-text" style="min-width:34px;text-align:right;">0°</span>
+        <button id="bendResetBtn" class="text-btn" style="padding:3px 8px;min-height:26px;" title="Выпрямить">Прямо</button>
         <button id="centerLayerBtn" class="text-btn" style="padding:3px 8px;min-height:26px;">Центр</button>
         <button id="fitLayerBtn" class="text-btn" style="padding:3px 8px;min-height:26px;">Вписать</button>
       </div>
@@ -1219,6 +1223,15 @@
         <input id="modalRotRange" type="range" min="-180" max="180" value="0">
         <button id="modalRotRight" class="text-btn" style="padding:3px 9px;" title="+15°">↻</button>
         <button id="modalRotReset" class="text-btn" style="padding:3px 8px;" title="Сбросить поворот">0°</button>
+      </div>
+
+      <div class="setting-label">
+        <span>Дуга</span>
+        <strong id="modalBendVal">0°</strong>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <input id="modalBendRange" type="range" min="-360" max="360" value="0" title="Согнуть дугой">
+        <button id="modalBendReset" class="text-btn" style="padding:3px 8px;" title="Выпрямить">0°</button>
       </div>
 
       <div id="layerLook">
@@ -2435,6 +2448,7 @@
       else if (l.isFx) { if (!baking) renderFxLayerFrame(l, tSec, dt); }
       else if (l.isGifAnimated) advanceGif(l, nowMs);
     }
+    showBends(nowMs);
     const active = getActiveLayer();
     if (active && active.isVideo) {
       const cur = active.videoEl.currentTime || 0;
@@ -2616,6 +2630,11 @@
     document.getElementById('layerRotVal').textContent = `${rotDeg}°`;
     document.getElementById('modalRotRange').value = String(rotDeg);
     document.getElementById('modalRotVal').textContent = `${rotDeg}°`;
+    const bend = Math.round(target.bend || 0);
+    ['layerBend', 'modalBend'].forEach(id => {
+      document.getElementById(`${id}Range`).value = String(bend);
+      document.getElementById(`${id}Val`).textContent = `${bend}°`;
+    });
     document.getElementById('modalScaleRange').value = String(Math.min(300, Math.max(10, scalePct)));
     document.getElementById('modalScaleVal').textContent = `${scalePct}%`;
     document.getElementById('modalOpacityRange').value = String(opPct);
@@ -2636,10 +2655,228 @@
     transformBar.classList.toggle('show', state.tool === 'move' && Boolean(layer));
   }
 
+  // ---- Bending in an arc ----
+  // The picture keeps its flat pixels; `bend` is the angle its width takes on a circle, positive bows it up.
+
+  const canBend = (l) => Boolean(l) && l.type !== 'color' && !l.isFx;
+  const BEND_MAX = 360;
+
+  /** Radius of the middle line; a tall picture gets a larger one, so that its inner edge doesn't fold. */
+  const bendRadius = (w, h, a) => Math.sign(a) * Math.max(w / Math.abs(a), h * 0.55);
+
+  /** Where a point goes; counted from the middle of a picture w × h. */
+  function bendPoint(p, w, h, deg) {
+    if (!deg) return p;
+    const a = deg * Math.PI / 180, r = bendRadius(w, h, a), t = p.x / w * a;
+    return { x: (r - p.y) * Math.sin(t), y: r - (r - p.y) * Math.cos(t) };
+  }
+
+  /** Edge of the box (in layer pixels) as it is bent: counted from the middle of the layer. */
+  function bentEdge(layer, box, deg = layer.bend || 0) {
+    const n = deg ? 48 : 1, out = [], { width: w, height: h } = layer;
+    const at = (x, y) => out.push(bendPoint({ x: x - w / 2, y: y - h / 2 }, w, h, deg));
+    for (let i = 0; i <= n; i++) at(box.x + box.w * i / n, box.y);
+    for (let i = n; i >= 0; i--) at(box.x + box.w * i / n, box.y + box.h);
+    return out;
+  }
+  const fullBox = (l) => ({ x: 0, y: 0, w: l.width, h: l.height });
+  const bentStageEdge = (layer, box) => bentEdge(layer, box).map(p => layerToStagePt({ x: p.x + layer.width / 2, y: p.y + layer.height / 2 }, layer));
+
+  let bender;
+  function getBender() {
+    if (bender !== undefined) return bender;
+    bender = null;
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false });
+    if (!gl) return null;
+    const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, make(gl.VERTEX_SHADER, 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }'));
+    gl.attachShader(prog, make(gl.FRAGMENT_SHADER, `
+      precision highp float;
+      uniform sampler2D img;
+      uniform vec2 size, from; // picture; left top corner of the result, from the middle of the picture
+      uniform float angle, radius, k, high;
+      void main() {
+        vec2 d = from + vec2(gl_FragCoord.x, high - gl_FragCoord.y) / k - vec2(0.0, radius);
+        float far = length(d), t = radius > 0.0 ? atan(d.x, -d.y) : atan(-d.x, d.y);
+        vec2 q = vec2(t / angle * size.x, radius > 0.0 ? radius - far : radius + far);
+        vec2 edge = size * 0.5 - abs(q);
+        edge.x *= abs(angle) > 6.27 ? 1e4 : far * abs(angle) / size.x;
+        float cover = clamp(min(edge.x, edge.y) * k + 0.5, 0.0, 1.0);
+        gl_FragColor = texture2D(img, q / size + 0.5) * cover;
+      }`));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(gl.getAttribLocation(prog, 'p'), 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const [name, value] of [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR']]) {
+      gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], gl[value]);
+    }
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    canvas.addEventListener('webglcontextlost', () => { bender = undefined; });
+    bender = { gl, canvas, max: gl.getParameter(gl.MAX_TEXTURE_SIZE), at: (name) => gl.getUniformLocation(prog, name) };
+    return bender;
+  }
+
+  /**
+   * Bent picture of the layer and its place from the middle of the layer, in layer pixels.
+   * The canvas is shared: draw it at once.
+   */
+  function bendLayer(layer, maxSide) {
+    const b = getBender();
+    if (!b) return null;
+    const { gl, canvas } = b, { width: w, height: h } = layer, a = layer.bend * Math.PI / 180;
+    const edge = bentEdge(layer, fullBox(layer)), xs = edge.map(p => p.x), ys = edge.map(p => p.y);
+    const x = Math.min(...xs) - 1, y = Math.min(...ys) - 1, bw = Math.max(...xs) + 1 - x, bh = Math.max(...ys) + 1 - y;
+    const k = Math.min(1, Math.min(maxSide, b.max) / Math.max(bw, bh));
+    canvas.width = Math.max(1, Math.round(bw * k)); canvas.height = Math.max(1, Math.round(bh * k));
+    let src = layer.canvas;
+    if (Math.max(w, h) > b.max) {
+      const s = b.max / Math.max(w, h);
+      src = document.createElement('canvas');
+      src.width = Math.floor(w * s); src.height = Math.floor(h * s);
+      src.getContext('2d').drawImage(layer.canvas, 0, 0, src.width, src.height);
+    }
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.uniform2f(b.at('size'), w, h);
+    gl.uniform2f(b.at('from'), x, y);
+    gl.uniform1f(b.at('angle'), a);
+    gl.uniform1f(b.at('radius'), bendRadius(w, h, a));
+    gl.uniform1f(b.at('k'), k);
+    gl.uniform1f(b.at('high'), canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return { canvas, x, y, w: bw, h: bh };
+  }
+
+  // Tools that change the pixels work on the flat picture, so it is shown flat meanwhile
+  const FLAT_TOOLS = ['eraser', 'restore', 'wand', 'lasso', 'polygon', 'rect', 'ellipse', 'retouch', 'adjust', 'fill', 'nails'];
+  const shownBend = (l) => (l.bend && l.id === state.activeLayerId && (FLAT_TOOLS.includes(state.tool) || (l.isDrawing && DRAW_TOOLS.includes(state.tool))) ? 0 : l.bend || 0);
+
+  let bendFresh = 0, bendEpoch = -1;
+  /** Keeps the bent copies on the stage up to date. */
+  function showBends(nowMs) {
+    if (bendEpoch !== boxEpoch) { bendEpoch = boxEpoch; bendFresh = nowMs + 1500; }
+    for (const l of state.layers) {
+      const deg = shownBend(l);
+      if (!deg) {
+        if (l.bentCanvas) { l.bentCanvas.remove(); l.bentCanvas = null; l.canvas.style.visibility = ''; }
+        continue;
+      }
+      if (!l.visible) continue;
+      const key = `${deg}/${l.width}/${l.height}/${l.isGifAnimated ? l.frameIdx : 0}`;
+      if (l.bentCanvas && l.bentKey === key && !l.isVideo && nowMs > bendFresh) continue;
+      const pic = bendLayer(l, 2048);
+      if (!pic) return;
+      l.bentKey = key;
+      if (!l.bentCanvas) {
+        l.bentCanvas = document.createElement('canvas');
+        l.bentCanvas.style.position = 'absolute';
+        l.el.appendChild(l.bentCanvas);
+        l.canvas.style.visibility = 'hidden';
+      }
+      const c = l.bentCanvas;
+      if (c.width !== pic.canvas.width || c.height !== pic.canvas.height) { c.width = pic.canvas.width; c.height = pic.canvas.height; }
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.drawImage(pic.canvas, 0, 0);
+      Object.assign(c.style, { left: `${pic.x + l.width / 2}px`, top: `${pic.y + l.height / 2}px`, width: `${pic.w}px`, height: `${pic.h}px` });
+    }
+  }
+
+  const poseOf = (l) => [l.x, l.y, l.scale, l.rotation || 0, Boolean(l.flipX), Boolean(l.flipY), l.bend || 0].join();
+
+  /** How the group lay before it was bent; null when its pictures were changed one by one since then. */
+  function flatGroup(g) {
+    const list = membersOf(g.id), f = g.flat;
+    return f && f.items.length === list.length && f.items.every(i => list.includes(i.l) && i.pose === poseOf(i.l)) ? f : null;
+  }
+
+  function bendGroup(frame, deg) {
+    const g = frame.group, list = membersOf(g.id);
+    let f = flatGroup(g);
+    if (!f) {
+      const c = { x: frame.x + frame.width * frame.scale / 2, y: frame.y + frame.height * frame.scale / 2 };
+      f = g.flat = {
+        w: frame.width * frame.scale, h: frame.height * frame.scale,
+        // Goes with the group like one more picture without a size
+        anchor: { ...c, width: 0, height: 0, scale: 1, rotation: frame.rotation, flipX: false, flipY: false },
+        items: list.map(l => {
+          const r = -frame.rotation * Math.PI / 180;
+          const x = l.x + l.width * l.scale / 2 - c.x, y = l.y + l.height * l.scale / 2 - c.y;
+          return {
+            l, u: x * Math.cos(r) - y * Math.sin(r), v: x * Math.sin(r) + y * Math.cos(r),
+            scale: l.scale, turn: (l.rotation || 0) - frame.rotation, flipX: Boolean(l.flipX), flipY: Boolean(l.flipY), bend: l.bend || 0,
+          };
+        }),
+      };
+    }
+    const { anchor } = f, r = anchor.rotation * Math.PI / 180;
+    hand.placing = true;
+    f.items.forEach(i => {
+      const { l } = i, solid = canBend(l);
+      const p = solid ? bendPoint({ x: i.u, y: i.v }, f.w, f.h, deg) : { x: i.u, y: i.v };
+      const turn = i.turn + (solid ? i.u / f.w * deg : 0);
+      if (solid) {
+        // Its part of the arc; lying on its side it only takes its place on the arc
+        const part = deg * l.width * i.scale / f.w * Math.cos(i.turn * Math.PI / 180) * (i.flipY ? -1 : 1);
+        l.bend = Math.max(-BEND_MAX, Math.min(BEND_MAX, i.bend + part));
+        if (Math.abs(l.bend) < 0.5) l.bend = 0;
+      }
+      const x = p.x * (anchor.flipX ? -1 : 1), y = p.y * (anchor.flipY ? -1 : 1);
+      l.flipX = i.flipX !== anchor.flipX;
+      l.flipY = i.flipY !== anchor.flipY;
+      l.scale = i.scale * anchor.scale;
+      l.rotation = normalizeAngle(anchor.rotation + (anchor.flipX !== anchor.flipY ? -turn : turn));
+      l.x = anchor.x + (x * Math.cos(r) - y * Math.sin(r)) * anchor.scale - l.width * l.scale / 2;
+      l.y = anchor.y + (x * Math.sin(r) + y * Math.cos(r)) * anchor.scale - l.height * l.scale / 2;
+      i.pose = poseOf(l);
+      updateLayerTransformDOM(l);
+    });
+    hand.placing = false;
+    g.bend = deg;
+  }
+
+  function setLayerBend(layer, deg) {
+    if (!layer) return;
+    const list = layer.isGroup ? membersOf(layer.group.id) : [layer];
+    if (!list.some(canBend)) { toast('Согнуть можно картинку, GIF или видео'); updateStatusAndInfo(); return; }
+    if (state.layers.some(l => l.attachedTo && list.includes(l.attachedTo))) {
+      toast('Сначала склей фото с ногтями и кольцами в одну картинку'); updateStatusAndInfo(); return;
+    }
+    if (!getBender()) { toast('Браузер не умеет гнуть картинки: нет WebGL'); return; }
+    const value = Math.abs(deg) < 4 ? 0 : Math.max(-BEND_MAX, Math.min(BEND_MAX, Math.round(deg)));
+    if (layer.isGroup) bendGroup(layer, value);
+    else { layer.bend = value; updateLayerTransformDOM(layer); }
+    updateStatusAndInfo();
+    renderOverlay();
+  }
+
+  /** The arc is counted before mirroring, the finger after it. */
+  const bendSign = (layer) => ((layer.isGroup ? flatGroup(layer.group)?.anchor.flipY : layer.flipY) ? -1 : 1);
+
+  /** Place of the bending handle: the middle of the lower edge. */
+  function bendHandle(layer) {
+    return layerToStagePt({ x: layer.width / 2, y: layer.height }, { ...layer, flipX: false, flipY: false });
+  }
+  function onBendHandle(layer, pt) {
+    if (!layer || !layer.visible || !(layer.isGroup || canBend(layer))) return false;
+    const p = bendHandle(layer), size = Math.min(layer.width, layer.height) * layer.scale;
+    return Math.hypot(pt.x - p.x, pt.y - p.y) < Math.min(26 / state.zoom, Math.max(10 / state.zoom, size * 0.3));
+  }
+
   // ---- Groups of layers ----
   // Layers of one group always lie next to each other in state.layers. A whole group is moved through
   // its frame: an object with the place and size of a layer, whose changes are repeated on every member.
   state.groups = [];
+  state.dragBend = null;
   let whole = null;        // { id, at }: the group taken as a whole; holds while layer `at` stays active
   let picking = null;      // Set of ticked layer ids, null when not ticking
   let backStep = null;     // what the layers were before the last deletion or merge
@@ -2719,8 +2956,7 @@
     solid.forEach(layer => {
       const box = contentBox(layer);
       if (!box) return;
-      [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([i, j]) => {
-        const p = layerToStagePt({ x: box.x + box.w * i, y: box.y + box.h * j }, layer);
+      bentStageEdge(layer, box).forEach(p => {
         const x = p.x * c - p.y * s, y = p.x * s + p.y * c;
         l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y);
       });
@@ -2738,6 +2974,7 @@
     const frame = {
       isGroup: true, group: g, name: g.name, visible: seen.length > 0,
       width: box.w / scale, height: box.h / scale, x: box.cx - box.w / 2, y: box.cy - box.h / 2, scale, rotation, flipX, flipY,
+      bend: flatGroup(g) ? g.bend || 0 : 0,
     };
     frame.from = { ...frame };
     return frame;
@@ -2754,7 +2991,8 @@
     };
     const c0 = middle(from), c1 = middle(frame);
     hand.placing = true; // nails and rings are members too, they needn't follow their photo
-    membersOf(frame.group.id).forEach(l => {
+    const flat = flatGroup(frame.group);
+    [...membersOf(frame.group.id), ...(flat ? [flat.anchor] : [])].forEach(l => {
       const m = middle(l), v = turn({ x: m.x - c0.x, y: m.y - c0.y }, -from.rotation);
       if (mx) { v.x = -v.x; l.flipX = !l.flipX; }
       if (my) { v.y = -v.y; l.flipY = !l.flipY; }
@@ -2765,9 +3003,10 @@
       l.rotation = normalizeAngle(frame.rotation + angle);
       l.x = c1.x + to.x * k - l.width * l.scale / 2;
       l.y = c1.y + to.y * k - l.height * l.scale / 2;
-      updateLayerTransformDOM(l);
+      if (l.el) updateLayerTransformDOM(l);
     });
     hand.placing = false;
+    if (flat) flat.items.forEach(i => { i.pose = poseOf(i.l); });
     const { scale, rotation, flipX, flipY } = frame;
     Object.assign(frame.group, { scale, rotation, flipX, flipY });
     frame.from = { ...frame, from: null };
@@ -3054,7 +3293,7 @@
     // A hidden rest of a group must not be torn apart by the new layer
     gatherGroups();
     backStep.made.push(made);
-    if (g) Object.assign(g, { rotation: 0, scale: 1, flipX: false, flipY: false }); else dropEmptyGroups();
+    if (g) Object.assign(g, { rotation: 0, scale: 1, flipX: false, flipY: false, bend: 0, flat: null }); else dropEmptyGroups();
     state.activeLayerId = made.id;
     whole = null;
     if (state.tool === 'nails') openHand();
@@ -3375,7 +3614,7 @@
       }
       newLayer.rotation = layer.rotation; newLayer.flipX = layer.flipX; newLayer.flipY = layer.flipY;
       newLayer.x = layer.x; newLayer.y = layer.y; newLayer.scale = layer.scale;
-      newLayer.opacity = layer.opacity; newLayer.visible = layer.visible; newLayer.group = layer.group;
+      newLayer.opacity = layer.opacity; newLayer.visible = layer.visible; newLayer.group = layer.group; newLayer.bend = layer.bend;
       const idx = state.layers.findIndex(l => l.id === layer.id);
       state.layers[idx] = newLayer;
       state.activeLayerId = newLayer.id;
@@ -3824,10 +4063,18 @@
       overlayCtx.strokeStyle = '#ffffff';
       overlayCtx.lineWidth = Math.max(1.5, 2 * invZoom);
       overlayCtx.setLineDash([6 * invZoom, 4 * invZoom]);
-      overlayCtx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+      const edge = layer.isGroup || !layer.bend ? null : bentEdge(layer, fullBox(layer)).map(p => ({ x: p.x * layer.scale * (layer.flipX ? -1 : 1), y: p.y * layer.scale * (layer.flipY ? -1 : 1) }));
+      if (edge) {
+        overlayCtx.beginPath();
+        edge.forEach(p => overlayCtx.lineTo(p.x, p.y));
+        overlayCtx.closePath();
+        overlayCtx.stroke();
+      } else overlayCtx.strokeRect(-bw / 2, -bh / 2, bw, bh);
       overlayCtx.setLineDash([]);
       const r = Math.max(4, 6 * invZoom);
-      [[-bw / 2, -bh / 2], [bw / 2, -bh / 2], [-bw / 2, bh / 2], [bw / 2, bh / 2]].forEach(([px, py]) => {
+      const n = edge ? edge.length / 2 : 0;
+      const corners = edge ? [edge[0], edge[n - 1], edge[n], edge[2 * n - 1]].map(p => [p.x, p.y]) : [[-bw / 2, -bh / 2], [bw / 2, -bh / 2], [-bw / 2, bh / 2], [bw / 2, bh / 2]];
+      corners.forEach(([px, py]) => {
         overlayCtx.beginPath();
         overlayCtx.arc(px, py, r, 0, Math.PI * 2);
         overlayCtx.fillStyle = '#facc15';
@@ -3836,6 +4083,21 @@
         overlayCtx.strokeStyle = '#000000';
         overlayCtx.stroke();
       });
+      if (layer.isGroup || canBend(layer)) {
+        // Handle that bends: pull it up or down
+        const h = Math.max(7, 10 * invZoom);
+        overlayCtx.beginPath();
+        overlayCtx.arc(0, bh / 2, h, 0, Math.PI * 2);
+        overlayCtx.fillStyle = '#22c55e';
+        overlayCtx.fill();
+        overlayCtx.lineWidth = Math.max(1, 1.5 * invZoom);
+        overlayCtx.strokeStyle = '#000000';
+        overlayCtx.stroke();
+        overlayCtx.beginPath();
+        overlayCtx.arc(0, bh / 2 + h * 0.35, h * 0.6, Math.PI * 1.1, Math.PI * 1.9);
+        overlayCtx.lineWidth = Math.max(1.5, 2 * invZoom);
+        overlayCtx.stroke();
+      }
       // Top rotation knob indicator
       overlayCtx.beginPath();
       overlayCtx.moveTo(0, -bh / 2);
@@ -4230,7 +4492,9 @@
     ctx.translate(layer.x + (layer.width * layer.scale) / 2, layer.y + (layer.height * layer.scale) / 2);
     ctx.rotate(((layer.rotation || 0) * Math.PI) / 180);
     ctx.scale(layer.flipX ? -layer.scale : layer.scale, layer.flipY ? -layer.scale : layer.scale);
-    ctx.drawImage(layer.canvas, -layer.width / 2, -layer.height / 2, layer.width, layer.height);
+    const bent = layer.bend ? bendLayer(layer, 4096) : null;
+    if (bent) ctx.drawImage(bent.canvas, bent.x, bent.y, bent.w, bent.h);
+    else ctx.drawImage(layer.canvas, -layer.width / 2, -layer.height / 2, layer.width, layer.height);
     ctx.restore();
   }
 
@@ -4245,6 +4509,7 @@
     const still = l => l.type === 'raster' || l.type === 'color';
     if (!still(top) || !still(lower)) { toast('GIF и эффекты склеиваются группой: «Слои» → «Отметить»'); return; }
     if (!lower.visible) { toast('Нижний слой скрыт — включите его'); return; }
+    if (lower.bend) { toast('Нижний слой согнут: собери оба в группу и склей её'); return; }
     pushHistory(lower);
     const ctx = lower.ctx;
     ctx.save();
@@ -5709,6 +5974,7 @@
     let at = state.layers.indexOf(hand.photo);
     state.layers.forEach((l, i) => { if (l.attachedTo === hand.photo) at = Math.max(at, i); });
     layer.attachedTo = hand.photo;
+    hand.photo.bend = 0; // nails and rings lie on the flat photo
     layer.group = hand.photo.group;
     state.layers.splice(at + 1, 0, layer);
   }
@@ -6431,6 +6697,7 @@
       if (canLift()) state.hoverPt = null;
       state.isDrawing = false;
       state.isDraggingLayer = false;
+      state.dragBend = null;
       const m = getPinchMetrics();
       const layer = moveTarget();
       pinchState = {
@@ -6472,6 +6739,7 @@
       state.isDraggingLayer = true;
       state.dragStartPt = pt;
       state.dragStartPos = { x: layer.x, y: layer.y };
+      if (onBendHandle(layer, pt)) state.dragBend = (layer.bend || 0) * bendSign(layer);
       return;
     }
 
@@ -6579,6 +6847,12 @@
 
     if (state.isDraggingLayer && state.tool === 'move') {
       const layer = moveTarget();
+      if (layer && state.dragStartPt && state.dragBend !== null) {
+        const a = (layer.rotation || 0) * Math.PI / 180;
+        const down = -(pt.x - state.dragStartPt.x) * Math.sin(a) + (pt.y - state.dragStartPt.y) * Math.cos(a);
+        setLayerBend(layer, (state.dragBend - down * state.zoom * 1.2) * bendSign(layer));
+        return;
+      }
       if (layer && state.dragStartPt) {
         layer.x = state.dragStartPos.x + (pt.x - state.dragStartPt.x);
         layer.y = state.dragStartPos.y + (pt.y - state.dragStartPt.y);
@@ -6644,6 +6918,7 @@
       state.isDraggingLayer = false;
       state.dragStartPt = null;
       state.dragStartPos = null;
+      state.dragBend = null;
     }
     if (hand.touching) { handUp(e && e.type === 'pointerup'); return; }
     if (retouch) { finishRetouch(); return; }
@@ -6878,6 +7153,7 @@
     boxEpoch++;
     if (tool === 'pick' && state.tool !== 'pick') pickReturnTool = DRAW_TOOLS.includes(state.tool) ? state.tool : 'draw';
     state.tool = tool;
+    if (getActiveLayer()?.bend && !shownBend(getActiveLayer())) toast('На время правки картинка прямая');
     showRailIcon();
     if (DRAW_TOOLS.includes(tool)) {
       state.selection = null;
@@ -6957,11 +7233,12 @@
 
   function renderLayerCanvas(layer) {
     const out = document.createElement('canvas');
-    out.width = layer.width; out.height = layer.height;
+    const bent = layer.bend ? bendLayer(layer, 4096) : null;
+    out.width = bent ? bent.canvas.width : layer.width; out.height = bent ? bent.canvas.height : layer.height;
     const octx = out.getContext('2d');
     octx.translate(out.width / 2, out.height / 2);
     octx.scale(layer.flipX ? -1 : 1, layer.flipY ? -1 : 1);
-    octx.drawImage(layer.canvas, -out.width / 2, -out.height / 2);
+    octx.drawImage(bent ? bent.canvas : layer.canvas, -out.width / 2, -out.height / 2);
     return out;
   }
 
@@ -7221,9 +7498,7 @@
       // A drawing layer covers the whole stage: count only what is drawn
       const box = layer.isDrawing ? opaqueBounds(layer.canvas) : { x: 0, y: 0, w: layer.width, h: layer.height };
       if (!box) return;
-      const x2 = box.x + box.w, y2 = box.y + box.h;
-      [[box.x, box.y], [x2, box.y], [box.x, y2], [x2, y2]].forEach(([x, y]) => {
-        const p = layerToStagePt({ x, y }, layer);
+      bentStageEdge(layer, box).forEach(p => {
         l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y);
       });
     });
@@ -7627,6 +7902,8 @@
   document.getElementById('modalRotLeft').addEventListener('click', () => { const l = moveTarget(); if (l) setLayerRotation(l, (l.rotation || 0) - 15); });
   document.getElementById('modalRotRight').addEventListener('click', () => { const l = moveTarget(); if (l) setLayerRotation(l, (l.rotation || 0) + 15); });
   document.getElementById('modalRotReset').addEventListener('click', () => setLayerRotation(moveTarget(), 0));
+  ['layerBendRange', 'modalBendRange'].forEach(id => document.getElementById(id).addEventListener('input', (e) => setLayerBend(moveTarget(), Number(e.target.value))));
+  ['bendResetBtn', 'modalBendReset'].forEach(id => document.getElementById(id).addEventListener('click', () => setLayerBend(moveTarget(), 0)));
   document.getElementById('centerLayerBtn').addEventListener('click', () => centerLayer(moveTarget()));
   ['fillLayerBtn', 'viewFillBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => {
     const l = moveTarget();
@@ -7697,7 +7974,7 @@
      [
       "[data-tool=\"move\"]",
       "Сдвиг и размер",
-      "Один палец двигает слой, два меняют размер и поворот. «Во весь экран» растягивает картинку до краёв."
+      "Один палец двигает слой, два меняют размер и поворот. Зелёная точка внизу рамки сгибает картинку или группу дугой: тяни её вверх или вниз, «Прямо» выпрямляет. «Во весь экран» растягивает картинку до краёв."
      ],
      [
       "[data-tool=\"nails\"]",
