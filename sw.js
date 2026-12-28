@@ -1,5 +1,5 @@
 // Keeps the site working without internet: fresh version when online, the saved one when not.
-const CACHE = 'cutout-v3';
+const CACHE = 'cutout-v4';
 const FILES = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png', './hand/worker.js', './hand/nails.bin'];
 
 self.addEventListener('install', (e) => {

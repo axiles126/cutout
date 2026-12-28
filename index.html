@@ -460,6 +460,10 @@
   .draw-slider { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
   .draw-bar .draw-slider input[type="range"] { width: 60px; min-width: 0; }
   .draw-slider strong { min-width: 26px; color: var(--text); }
+  #cropSides { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+  #cropSides label { display: flex; align-items: center; gap: 6px; min-height: 32px; font-size: 11px; color: var(--muted); }
+  #cropSides input { flex: 1; width: 0; min-width: 0; }
+  #cropSides strong { width: 30px; color: var(--text); }
   .fold-btn { display: flex; justify-content: center; align-items: center; flex: none; height: 20px; margin: -5px 0 -2px; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; }
   .transform-bar .fold-btn { width: 30px; height: 28px; margin: 0; position: sticky; left: 0; background: rgba(14, 14, 14, 0.94); }
   .fold-btn svg, .panel-tab svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -922,6 +926,9 @@
       <button class="icon-btn" data-tool="move" title="Сдвиг и размер слоя (перетаскивание / масштаб)">
         <svg viewBox="0 0 24 24"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
       </button>
+      <button class="icon-btn" data-tool="crop" title="Поворот и обрезка">
+        <svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+      </button>
       <button class="icon-btn" data-tool="nails" title="Маникюр и кольца">
         <svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
       </button>
@@ -1087,6 +1094,24 @@
           <button id="adjustCancel" class="text-btn">Отмена</button>
           <button id="adjustDone" class="text-btn primary">Готово</button>
           <span id="adjustScope" class="meta-text"></span>
+        </div>
+      </div>
+
+      <!-- Crop Bar -->
+      <div id="cropBar" class="draw-bar foldable">
+        <button class="fold-btn" title="Спрятать панель" aria-label="Спрятать панель"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+        <div id="cropTurns" class="draw-row"></div>
+        <div id="cropHint" class="meta-text" style="padding:4px 0;">Для обрезки выбери один слой с картинкой</div>
+        <div id="cropSides">
+          <label>Слева <input data-side="left" type="range" min="0" max="1000" value="0"><strong></strong></label>
+          <label>Справа <input data-side="right" type="range" min="0" max="1000" value="0"><strong></strong></label>
+          <label>Сверху <input data-side="top" type="range" min="0" max="1000" value="0"><strong></strong></label>
+          <label>Снизу <input data-side="bottom" type="range" min="0" max="1000" value="0"><strong></strong></label>
+        </div>
+        <div id="cropActions" class="draw-row">
+          <button id="cropApply" class="text-btn">✂ Обрезать</button>
+          <button id="cropClear" class="text-btn">Сброс рамки</button>
+          <span id="cropSize" class="meta-text"></span>
         </div>
       </div>
 
@@ -2761,7 +2786,7 @@
   }
 
   // Tools that change the pixels work on the flat picture, so it is shown flat meanwhile
-  const FLAT_TOOLS = ['eraser', 'restore', 'wand', 'lasso', 'polygon', 'rect', 'ellipse', 'retouch', 'adjust', 'fill', 'nails'];
+  const FLAT_TOOLS = ['eraser', 'restore', 'wand', 'lasso', 'polygon', 'rect', 'ellipse', 'retouch', 'adjust', 'crop', 'fill', 'nails'];
   const shownBend = (l) => (l.bend && l.id === state.activeLayerId && (FLAT_TOOLS.includes(state.tool) || (l.isDrawing && DRAW_TOOLS.includes(state.tool))) ? 0 : l.bend || 0);
 
   let bendFresh = 0, bendEpoch = -1;
@@ -3563,8 +3588,43 @@
     } catch { return false; }
   }
 
+  // Cutting the sides off changes the size, so all pixels of the layer are swapped as a whole
+  const PIXELS = ['width', 'height', 'canvas', 'ctx', 'origCanvas', 'origCtx', 'maskCanvas', 'maskCtx', 'frames', 'frameCuts'];
+
+  /** Puts step.pixels in place of the present ones, wherever the layer is by now; returns the way back. */
+  function swapPixels(layer, step) {
+    boxEpoch++;
+    const old = Object.fromEntries(PIXELS.map(k => [k, layer[k]])), next = step.pixels;
+    const mid = new DOMPoint(next.width / 2, next.height / 2).matrixTransform(step.toPresent);
+    const at = layerToStagePt(mid, layer);
+    Object.assign(layer, next);
+    layer.rotation = normalizeAngle((layer.rotation || 0) + step.turn);
+    layer.flipX = Boolean(layer.flipX) !== step.mirrorX;
+    layer.flipY = Boolean(layer.flipY) !== step.mirrorY;
+    layer.x = at.x - layer.width * layer.scale / 2;
+    layer.y = at.y - layer.height * layer.scale / 2;
+    layer.canvas.style.visibility = old.canvas.style.visibility;
+    old.canvas.replaceWith(layer.canvas);
+    layer.bentKey = '';
+    if (layer.isGifAnimated) renderGifLayer(layer);
+    updateLayerTransformDOM(layer);
+    return { pixels: old, toPresent: step.toPresent.inverse(), turn: -step.turn, mirrorX: step.mirrorX, mirrorY: step.mirrorY };
+  }
+
+  /** Nails and rings lie on the photo by its pixels. */
+  const hasParts = (layer) => state.layers.some(l => l.attachedTo === layer);
+  function photoChanged(layer) {
+    if (hand.photo === layer) Object.assign(hand, { photo: null, spots: [], landmarks: null });
+  }
+  function blockedByParts(layer, step) {
+    if (!step.pixels || !hasParts(layer)) return false;
+    toast('Сначала сотри ногти и кольца с фото');
+    return true;
+  }
+
   function stepHistory(layer, from, to) {
     const step = from.pop();
+    if (step.pixels) { to.push(swapPixels(layer, step)); photoChanged(layer); renderOverlay(); return; }
     to.push(captureStep(layer, Boolean(step.img)));
     restoreStep(layer, step);
   }
@@ -3580,7 +3640,8 @@
   function undo() {
     settle();
     const layer = getActiveLayer();
-    if (!layer || !layer.undoStack.length) return;
+    if (!layer || !layer.undoStack.length || baking) return;
+    if (blockedByParts(layer, layer.undoStack[layer.undoStack.length - 1])) return;
     stepHistory(layer, layer.undoStack, layer.redoStack);
     updateStatusAndInfo();
     renderLayersModalList();
@@ -3590,11 +3651,295 @@
   function redo() {
     settle();
     const layer = getActiveLayer();
-    if (!layer || !layer.redoStack.length) return;
+    if (!layer || !layer.redoStack.length || baking) return;
+    if (blockedByParts(layer, layer.redoStack[layer.redoStack.length - 1])) return;
     stepHistory(layer, layer.redoStack, layer.undoStack);
     updateStatusAndInfo();
     renderLayersModalList();
     toast('Повторено');
+  }
+
+  // ---- Turning and cutting the sides off ----
+  // Sides are shares of the picture as it is seen; they hold while it stays in the place `of`
+  const crop = { sides: null, grabbed: null };
+  const cropKey = (l) => [l.id, l.x, l.y, l.scale, l.rotation || 0, Boolean(l.flipX), Boolean(l.flipY), l.width, l.height].join();
+  const NO_SIDES = { left: 0, top: 0, right: 0, bottom: 0 };
+  const cropSides = () => { const l = getActiveLayer(); return l && crop.sides && crop.sides.of === cropKey(l) ? crop.sides : NO_SIDES; };
+
+  /** The whole picture on the stage and what will be left of it: upright boxes. */
+  function cropFrame() {
+    const layer = getActiveLayer();
+    if (!layer || layer.isFx || wholeGroup()) return null;
+    const b = contentBox(layer);
+    if (!b) return null;
+    const pts = [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].map(([x, y]) => layerToStagePt({ x, y }, layer));
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y), s = cropSides();
+    const all = { l: Math.min(...xs), t: Math.min(...ys), r: Math.max(...xs), b: Math.max(...ys) };
+    const w = all.r - all.l, h = all.b - all.t;
+    return { layer, all, w, h, box: { l: all.l + w * s.left, t: all.t + h * s.top, r: all.r - w * s.right, b: all.b - h * s.bottom } };
+  }
+
+  function setCropSide(side, share) {
+    const layer = getActiveLayer();
+    if (!layer) return;
+    const s = cropSides(), other = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' }[side];
+    crop.sides = { ...s, of: cropKey(layer), [side]: Math.max(0, Math.min(0.98 - s[other], share)) };
+    renderOverlay();
+  }
+
+  function grabSides(pt) {
+    const f = cropFrame();
+    crop.grabbed = null;
+    if (!f) return;
+    const reach = 30 / state.zoom, { l, t, r, b } = f.box;
+    if (pt.x < l - reach || pt.x > r + reach || pt.y < t - reach || pt.y > b + reach) return;
+    const nearest = (one, two, size) => {
+      const [side, off] = Math.abs(one[1]) < Math.abs(two[1]) ? one : two;
+      return Math.abs(off) < Math.min(reach, Math.max(reach / 3, size / 3)) ? [[side, off]] : [];
+    };
+    const found = [...nearest(['left', l - pt.x], ['right', r - pt.x], r - l), ...nearest(['top', t - pt.y], ['bottom', b - pt.y], b - t)];
+    if (found.length) crop.grabbed = found;
+  }
+
+  function dragSides(pt) {
+    const f = cropFrame();
+    if (!f) return;
+    crop.grabbed.forEach(([side, off]) => setCropSide(side,
+      side === 'left' ? (pt.x + off - f.all.l) / f.w : side === 'right' ? (f.all.r - pt.x - off) / f.w
+        : side === 'top' ? (pt.y + off - f.all.t) / f.h : (f.all.b - pt.y - off) / f.h));
+  }
+
+  /** Draws the frame and brings the panel up to date; called with every redraw of the overlay. */
+  function showCrop(invZoom) {
+    const on = state.tool === 'crop';
+    document.getElementById('cropBar').classList.toggle('show', on);
+    document.getElementById('cropBar').style.opacity = crop.grabbed ? '0.15' : '';
+    if (!on) return;
+    const f = cropFrame(), s = cropSides();
+    document.getElementById('cropHint').style.display = f ? 'none' : '';
+    document.getElementById('cropSides').style.display = f ? '' : 'none';
+    document.getElementById('cropActions').style.display = f ? '' : 'none';
+    if (!f) return;
+    const pw = f.w / f.layer.scale, ph = f.h / f.layer.scale;
+    document.querySelectorAll('#cropSides input').forEach(i => {
+      const side = i.dataset.side;
+      i.value = String(Math.round(s[side] * 1000));
+      i.nextElementSibling.textContent = String(Math.round(s[side] * (side === 'left' || side === 'right' ? pw : ph)));
+    });
+    document.getElementById('cropApply').classList.toggle('on', Boolean(s.left || s.top || s.right || s.bottom));
+    document.getElementById('cropSize').textContent = `${Math.round(pw * (1 - s.left - s.right))} × ${Math.round(ph * (1 - s.top - s.bottom))}`;
+    const c = overlayCtx, { all, box } = f, w = box.r - box.l, h = box.b - box.t;
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,0.65)';
+    c.fillRect(all.l, all.t, f.w, box.t - all.t);
+    c.fillRect(all.l, box.b, f.w, all.b - box.b);
+    c.fillRect(all.l, box.t, box.l - all.l, h);
+    c.fillRect(box.r, box.t, all.r - box.r, h);
+    c.strokeStyle = '#fff';
+    c.lineWidth = 2 * invZoom;
+    c.strokeRect(box.l, box.t, w, h);
+    c.strokeStyle = '#38bdf8';
+    c.lineWidth = 6 * invZoom;
+    c.lineCap = 'round';
+    const gw = Math.min(18 * invZoom, w / 5), gh = Math.min(18 * invZoom, h / 5), mx = (box.l + box.r) / 2, my = (box.t + box.b) / 2;
+    c.beginPath();
+    [box.t, box.b].forEach(y => { c.moveTo(mx - gw, y); c.lineTo(mx + gw, y); });
+    [box.l, box.r].forEach(x => { c.moveTo(x, my - gh); c.lineTo(x, my + gh); });
+    c.stroke();
+    c.restore();
+  }
+
+  /** Pixels of the layer left inside `box` and how they lie in the present ones. */
+  function trimmedPixels(layer, box) {
+    const rot = layer.rotation || 0, straight = Math.abs(rot - 90 * Math.round(rot / 90)) < 0.05;
+    let toNew, width, height;
+    if (straight) {
+      const a = stageToLayerPt({ x: box.l, y: box.t }, layer), b = stageToLayerPt({ x: box.r, y: box.b }, layer);
+      const cut = (p, q, max) => {
+        const from = Math.max(0, Math.min(max - 1, Math.round(Math.min(p, q))));
+        return [from, Math.max(from + 1, Math.min(max, Math.round(Math.max(p, q)))) - from];
+      };
+      const [x, w] = cut(a.x, b.x, layer.width), [y, h] = cut(a.y, b.y, layer.height);
+      toNew = new DOMMatrix([1, 0, 0, 1, -x, -y]);
+      width = w; height = h;
+    } else {
+      // A tilted picture is drawn anew as it is seen, so it becomes upright
+      const k = 1 / layer.scale;
+      width = Math.max(1, Math.round((box.r - box.l) * k));
+      height = Math.max(1, Math.round((box.b - box.t) * k));
+      const o = layerToStagePt({ x: 0, y: 0 }, layer), i = layerToStagePt({ x: 1, y: 0 }, layer), j = layerToStagePt({ x: 0, y: 1 }, layer);
+      toNew = new DOMMatrix([(i.x - o.x) * k, (i.y - o.y) * k, (j.x - o.x) * k, (j.y - o.y) * k, (o.x - box.l) * k, (o.y - box.t) * k]);
+    }
+    const toPresent = toNew.inverse();
+    const part = (src) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.imageSmoothingQuality = 'high';
+      ctx.setTransform(toNew);
+      ctx.drawImage(src, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      return { canvas, ctx };
+    };
+    const main = part(layer.canvas), orig = layer.origCanvas && part(layer.origCanvas), mask = layer.maskCanvas && part(layer.maskCanvas);
+    const pixels = {
+      width, height, canvas: main.canvas, ctx: main.ctx, origCanvas: orig?.canvas, origCtx: orig?.ctx,
+      maskCanvas: mask?.canvas, maskCtx: mask?.ctx, frames: layer.frames, frameCuts: layer.frameCuts,
+    };
+    if (layer.isGifAnimated) {
+      const tmp = document.createElement('canvas');
+      tmp.width = layer.width; tmp.height = layer.height;
+      const tctx = tmp.getContext('2d');
+      pixels.frames = layer.frames.map(fr => {
+        tctx.putImageData(new ImageData(new Uint8ClampedArray(fr.data), layer.width, layer.height), 0, 0);
+        return { ...fr, data: part(tmp).ctx.getImageData(0, 0, width, height).data };
+      });
+      const m = toPresent;
+      pixels.frameCuts = layer.frameCuts && layer.frameCuts.map(bits => {
+        const out = new bits.constructor((width * height + 31) >> 5);
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const ox = Math.floor(m.a * (x + 0.5) + m.c * (y + 0.5) + m.e), oy = Math.floor(m.b * (x + 0.5) + m.d * (y + 0.5) + m.f);
+            if (ox < 0 || oy < 0 || ox >= layer.width || oy >= layer.height) continue;
+            const p = oy * layer.width + ox, q = y * width + x;
+            if ((bits[p >> 5] >>> (p & 31)) & 1) out[q >> 5] |= 1 << (q & 31);
+          }
+        }
+        return out;
+      });
+    }
+    return {
+      pixels, toPresent, turn: straight ? 0 : -rot,
+      mirrorX: !straight && Boolean(layer.flipX), mirrorY: !straight && Boolean(layer.flipY),
+    };
+  }
+
+  function applyCrop() {
+    if (baking) return;
+    settle();
+    const f = cropFrame(), s = cropSides();
+    if (!f) return;
+    const { layer, box } = f;
+    if (!(s.left || s.top || s.right || s.bottom)) { toast('Сначала сдвинь сторону рамки'); return; }
+    if (hasParts(layer)) { toast('Сначала склей фото с ногтями и кольцами в одну картинку'); return; }
+    if (layer.isVideo) {
+      // Frames of a video come from the player in full, so its sides are hidden by the mask
+      pushHistory(layer);
+      const c = layer.maskCtx, pts = [[box.l, box.t], [box.r, box.t], [box.r, box.b], [box.l, box.b]].map(([x, y]) => stageToLayerPt({ x, y }, layer));
+      c.save();
+      c.globalCompositeOperation = 'destination-in';
+      c.beginPath();
+      pts.forEach(p => c.lineTo(p.x, p.y));
+      c.fill();
+      c.restore();
+      layer.hasCustomMask = true;
+      toast('Края видео скрыты');
+    } else {
+      let step;
+      try { step = trimmedPixels(layer, box); } catch { toast('Не хватает памяти для обрезки'); return; }
+      layer.undoStack.push(swapPixels(layer, step));
+      if (layer.undoStack.length > 16) layer.undoStack.shift();
+      layer.redoStack.length = 0;
+      photoChanged(layer);
+      const onSide = Math.round((layer.rotation || 0) / 90) % 2, seen = [layer.width, layer.height];
+      toast(`Обрезано: ${(onSide ? seen.reverse() : seen).join(' × ')}`);
+    }
+    crop.sides = null;
+    state.selection = null;
+    updateStatusAndInfo();
+    renderLayersModalList();
+    renderOverlay();
+  }
+
+  /** Turns the picture or the whole group; one that filled the stage goes on filling it. */
+  function turnActive(deg) {
+    settle();
+    const layer = moveTarget();
+    if (!layer) { toast('Сначала добавь картинку'); return; }
+    const size = (a) => {
+      const r = a * Math.PI / 180, c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r)), w = layer.width * layer.scale, h = layer.height * layer.scale;
+      return [w * c + h * s, w * s + h * c];
+    };
+    const was = size(layer.rotation || 0), next = normalizeAngle((layer.rotation || 0) + deg), now = size(next);
+    const fills = Math.max(was[0] / state.stageW, was[1] / state.stageH), fit = Math.min(state.stageW / now[0], state.stageH / now[1]);
+    const k = fills < 0.98 ? Math.min(1, fit) : fills <= 1.02 ? fit : 1;
+    const cx = layer.x + layer.width * layer.scale / 2, cy = layer.y + layer.height * layer.scale / 2;
+    layer.rotation = next;
+    layer.scale *= k;
+    layer.x = cx - layer.width * layer.scale / 2;
+    layer.y = cy - layer.height * layer.scale / 2;
+    updateLayerTransformDOM(layer);
+    updateStatusAndInfo();
+    renderLayersModalList();
+    renderOverlay();
+  }
+
+  /**
+   * How far the straight lines of a picture are from level or upright: -45..45 degrees, clockwise.
+   * Null when it has no clear straight lines.
+   */
+  function pictureTilt(src) {
+    const k = Math.min(1, 480 / Math.max(src.width, src.height)), w = Math.max(1, Math.round(src.width * k)), h = Math.max(1, Math.round(src.height * k));
+    if (w < 16 || h < 16) return null;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const cx = c.getContext('2d');
+    cx.imageSmoothingQuality = 'high';
+    cx.drawImage(src, 0, 0, w, h);
+    const d = cx.getImageData(0, 0, w, h).data, raw = new Float32Array(w * h), g = new Float32Array(w * h);
+    // Brightness over grey, so the edge of a cutout counts as a line too
+    for (let i = 0; i < raw.length; i++) {
+      const a = d[i * 4 + 3] / 255;
+      raw[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) * a + 128 * (1 - a);
+    }
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      let sum = 0;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) sum += raw[(y + j) * w + x + i];
+      g[y * w + x] = sum / 9;
+    }
+    const sums = new Float64Array(180), lines = [];
+    let total = 0;
+    for (let y = 3; y < h - 3; y++) for (let x = 3; x < w - 3; x++) {
+      const p = y * w + x;
+      const gx = g[p - w + 1] + 2 * g[p + 1] + g[p + w + 1] - g[p - w - 1] - 2 * g[p - 1] - g[p + w - 1];
+      const gy = g[p + w - 1] + 2 * g[p + w] + g[p + w + 1] - g[p - w - 1] - 2 * g[p - w] - g[p - w + 1];
+      const m = Math.hypot(gx, gy);
+      if (m <= 60) continue;
+      const a = ((Math.atan2(gy, gx) * 180 / Math.PI + 45) % 90 + 90) % 90;
+      sums[Math.floor(a * 2) % 180] += m;
+      total += m;
+      lines.push([a, m]);
+    }
+    if (!total) return null;
+    let peak = 0, most = 0;
+    for (let i = 0; i < 180; i++) {
+      let sum = 0;
+      for (let j = -3; j <= 3; j++) sum += sums[(i + j + 180) % 180];
+      if (sum > most) { most = sum; peak = i; }
+    }
+    if (most / total < 0.11) return null;
+    const mid = (peak + 0.5) / 2;
+    let shift = 0, weight = 0;
+    lines.forEach(([a, m]) => {
+      const off = (a - mid + 135) % 90 - 45;
+      if (Math.abs(off) <= 1.75) { shift += off * m; weight += m; }
+    });
+    return (mid + shift / weight + 90) % 90 - 45;
+  }
+
+  function levelActive() {
+    settle();
+    const layer = getActiveLayer();
+    if (!layer) { toast('Сначала добавь картинку'); return; }
+    if (wholeGroup() || layer.isFx || layer.type === 'color') { toast('Авто работает с одной картинкой, GIF или видео'); return; }
+    let tilt = null;
+    try { tilt = pictureTilt(renderLayerCanvas(layer)); } catch {}
+    if (tilt === null) { toast('Ровных линий не видно — поверни кнопками'); return; }
+    // The copy shows the picture mirrored but not turned
+    const off = (layer.rotation || 0) + tilt, fix = 90 * Math.round(off / 90) - off;
+    if (Math.abs(fix) < 0.5) { toast('Уже ровно'); return; }
+    setLayerRotation(layer, (layer.rotation || 0) + fix);
+    toast(`Выровнено на ${Math.abs(fix).toFixed(1)}°`);
   }
 
   // Convert active layer to static PNG frame
@@ -4013,7 +4358,7 @@
   // Tools can work above the finger, so the finger doesn't cover the place
   const lift = { on: false, length: 60 };
   try { Object.assign(lift, JSON.parse(localStorage.getItem('lift') || '{}')); } catch {}
-  const canLift = () => lift.on && !['move', 'wand', 'adjust', 'nails'].includes(state.tool);
+  const canLift = () => lift.on && !['move', 'wand', 'adjust', 'crop', 'nails'].includes(state.tool);
 
   function getStagePt(e) {
     const rect = interactionLayer.getBoundingClientRect();
@@ -4220,6 +4565,7 @@
     handBar.classList.toggle('show', state.tool === 'nails');
     retouchBar.classList.toggle('show', state.tool === 'retouch');
     adjustBar.classList.toggle('show', state.tool === 'adjust');
+    showCrop(invZoom);
     updateCutBar(Boolean(hasReadySel));
     const choosing = Boolean(hasReadySel) && state.tool !== 'adjust';
     selectionBar.classList.toggle('show', choosing);
@@ -6819,6 +7165,7 @@
     if (['draw', 'shape', 'gradient'].includes(state.tool)) { beginStroke(pt); return; }
     if (state.tool === 'retouch') { beginRetouch(pt); return; }
     if (state.tool === 'adjust') return;
+    if (state.tool === 'crop') { grabSides(pt); return; }
     if (state.tool === 'nails') { handDown(pt); return; }
     if (state.tool === 'fill') { fillAt(pt); return; }
     if (state.tool === 'pick') { pickColorAt(pt); return; }
@@ -6954,6 +7301,7 @@
     }
 
     if (hand.touching) { handMove(pt); return; }
+    if (crop.grabbed) { dragSides(pt); return; }
     if (retouch) {
       const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
       (events.length ? events : [e]).forEach(ev => moveRetouch(getStagePt(ev)));
@@ -7012,6 +7360,7 @@
       state.dragBend = null;
     }
     if (hand.touching) { handUp(e && e.type === 'pointerup'); return; }
+    if (crop.grabbed) { crop.grabbed = null; renderOverlay(); return; }
     if (retouch) { finishRetouch(); return; }
     if (stroke) { finishStroke(); return; }
     if (!state.isDrawing) return;
@@ -7089,7 +7438,7 @@
   interactionLayer.addEventListener('pointerdown', () => {
     setRailOpen(false);
     setViewOpen(false);
-    if (document.body.classList.contains('rail-auto')) { setPanelOpen(false); setLayersOpen(false); }
+    if (document.body.classList.contains('rail-auto')) { if (state.tool !== 'crop') setPanelOpen(false); setLayersOpen(false); }
   });
 
   // Panels at the bottom come up when asked for; on touch screens they hide at a touch of the stage
@@ -7120,8 +7469,8 @@
     const same = tool === state.tool, folded = stageWrap.classList.contains('panels-folded');
     setViewOpen(false);
     if (document.body.classList.contains('rail-auto')) setLayersOpen(false);
-    // Correcting a photo is nothing but its panel
-    setPanelOpen(held || (same ? folded : tool === 'adjust'));
+    // Correcting and cropping need their panel at once
+    setPanelOpen(held || (same ? folded : tool === 'adjust' || tool === 'crop'));
     if (!same) setTool(tool);
     if (held && tool === 'nails' && hand.folded) { hand.folded = false; updateHandBar(); renderOverlay(); }
   }
@@ -7182,7 +7531,7 @@
   // The user's own buttons in the bottom bar
   const QUICK_MAX = 6;
   const QUICK_NAMES = {
-    move: 'Сдвиг', nails: 'Рука', player: 'Плеер', pdf: 'PDF', lasso: 'Лассо', polygon: 'Полигон', rect: 'Прямоуг.', ellipse: 'Овал', wand: 'Палочка',
+    move: 'Сдвиг', crop: 'Обрезка', nails: 'Рука', player: 'Плеер', pdf: 'PDF', lasso: 'Лассо', polygon: 'Полигон', rect: 'Прямоуг.', ellipse: 'Овал', wand: 'Палочка',
     draw: 'Кисть', shape: 'Фигуры', gradient: 'Градиент', fill: 'Заливка', text: 'Текст', pick: 'Пипетка', retouch: 'Ретушь', adjust: 'Правка',
     eraser: 'Ластик', restore: 'Вернуть', reset: 'Сброс',
   };
@@ -7252,6 +7601,7 @@
     }
     if (tool === 'retouch') { state.selection = null; updateRetouchBar(); }
     if (tool === 'adjust') updateAdjustBar();
+    if (tool === 'crop') { state.selection = null; crop.sides = null; }
     if (tool === 'nails') { state.selection = null; openHand(); }
     if ((tool === 'retouch' || tool === 'adjust') && !isStill(getActiveLayer())) toast(ONLY_STILL);
     document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
@@ -7942,6 +8292,18 @@
   document.getElementById('copySelBtn').addEventListener('click', () => copySelection());
   document.getElementById('mirrorSelBtn').addEventListener('click', () => copySelection({ mirror: true }));
   document.getElementById('cutSelBtn').addEventListener('click', () => copySelection({ cut: true }));
+  [['↺ Влево', () => turnActive(-90)], ['↻ Вправо', () => turnActive(90)], ['✨ Авто', levelActive], ['180°', () => turnActive(180)],
+    ['⇋ Зеркало', () => flipActiveLayer('flipX')], ['⇅ Зеркало', () => flipActiveLayer('flipY')], ['Сброс угла', () => setLayerRotation(moveTarget(), 0)],
+  ].forEach(([label, act]) => {
+    const b = document.createElement('button');
+    b.className = 'text-btn';
+    b.textContent = label;
+    b.addEventListener('click', act);
+    document.getElementById('cropTurns').appendChild(b);
+  });
+  document.querySelectorAll('#cropSides input').forEach(i => i.addEventListener('input', () => setCropSide(i.dataset.side, Number(i.value) / 1000)));
+  document.getElementById('cropApply').addEventListener('click', applyCrop);
+  document.getElementById('cropClear').addEventListener('click', () => { crop.sides = null; renderOverlay(); });
   document.getElementById('flipHBtn').addEventListener('click', () => flipActiveLayer('flipX'));
   document.getElementById('flipVBtn').addEventListener('click', () => flipActiveLayer('flipY'));
   document.getElementById('mergeDownBtn').addEventListener('click', mergeActiveLayerDown);
@@ -8072,6 +8434,11 @@
       "[data-tool=\"nails\"]",
       "Маникюр и кольца",
       "Сфоткай руку или ногу: ногти найдутся сами. Выбери лак или картинку — они лягут на выбранные ногти. «✨ Моё» кладёт на ногти то, что ты сделал: всё вместе, группу или один слой; анимация ложится кадром. Там же кольца на любой палец и живая камера: лак держится на ногтях, пока ты двигаешь рукой."
+     ],
+     [
+      "[data-tool=\"crop\"]",
+      "Поворот и обрезка",
+      "Поворачивает картинку на 90° влево или вправо, вверх ногами или зеркально. «✨ Авто» выравнивает по прямым линиям на картинке. Для обрезки тяни каждую сторону рамки пальцем или ползунком и нажми «✂ Обрезать»."
      ],
      [
       "[data-tool=\"lasso\"]",
